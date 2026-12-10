@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Busca pruebas, guías y apuntes publicados para la comunidad UTEM.">
+  <title>Biblioteca UTEM</title>
+  <link rel="icon" type="image/png" href="/biblioteca/logo-utem.png">
+  <link rel="stylesheet" href="/biblioteca/biblioteca.css">
+  <script src="/biblioteca/biblioteca.js" defer></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="ancho firma">
+      <a class="identidad" href="#titulo">
+        <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="" width="52" height="52">
+        <span>Biblioteca UTEM <small>Proyecto estudiantil independiente</small></span>
+      </a>
+      <a class="aporte-link" id="enlace-aportes" href="#aportar">Iniciar sesión</a>
+    </div>
+  </header>
+  <main>
+    <section class="portada" aria-labelledby="titulo">
+      <div class="ancho presentacion">
+        <div class="presentacion-texto">
+          <h1 id="titulo">Biblioteca de conocimiento UTEM</h1>
+          <p>Hecho por un estudiante para estudiantes. Proyecto independiente, sin afiliación institucional con la UTEM.</p>
+        </div>
+        <div id="busqueda-general">
+          <form id="busqueda" role="search">
+            <label for="consulta" id="etiqueta-consulta">Buscar material</label>
+            <div class="campo">
+              <input id="consulta" name="q" type="search" placeholder="Ej. prueba base de datos" autocomplete="off" maxlength="180">
+              <button type="submit">Buscar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+    <section class="ancho catalogo" aria-labelledby="resultados">
+      <a href="/" id="volver-ramos" class="volver-ramos" hidden>Volver a los ramos</a>
+      <div class="barra">
+        <div>
+          <h2 id="resultados" tabindex="-1">Cursos sincronizados</h2>
+          <p id="estado" role="status">Cargando catálogo…</p>
+        </div>
+        <div class="filtros">
+          <label for="ramo">Ramo<select id="ramo"><option value="">Todos los ramos</option></select></label>
+          <label for="semestre">Semestre<select id="semestre"><option value="">Todos los semestres</option></select></label>
+          <label for="tipo">Tipo de material<select id="tipo"><option value="">Todos los tipos</option></select></label>
+          <label for="tema">Tema<select id="tema"><option value="">Todos los temas</option></select></label>
+          <button type="button" id="recargar-cursos" class="boton-contorno">Recargar</button>
+        </div>
+      </div>
+      <div id="busqueda-ramo"></div>
+      <details class="grafo" id="grafo" hidden>
+        <summary>Grafo de recursos</summary>
+        <div class="grafo-contenido">
+          <p id="grafo-centro"></p>
+          <div id="grafo-ramas"></div>
+        </div>
+      </details>
+      <ul id="recursos" class="recursos ramos"></ul>
+      <nav id="paginacion" class="paginacion" aria-label="Páginas del catálogo" hidden>
+        <button type="button" id="anterior">Anterior</button>
+        <span id="pagina"></span>
+        <button type="button" id="siguiente">Siguiente</button>
+      </nav>
+      <noscript>Activa JavaScript para usar el buscador.</noscript>
+    </section>
+    <section id="aportar" class="ancho aportar" aria-labelledby="titulo-aportes">
+      <h2 id="titulo-aportes">Tu cuenta en la biblioteca</h2>
+      <p id="estado-aporte" role="status"></p>
+      <div id="acceso-aporte">
+        <form id="iniciar-aporte">
+          <label for="correo-entrada">Correo institucional</label>
+          <input id="correo-entrada" type="email" required maxlength="180" placeholder="nombre@utem.cl" autocomplete="username">
+          <label for="clave-entrada">Clave</label>
+          <input id="clave-entrada" type="password" required maxlength="256" autocomplete="current-password">
+          <button type="submit">Ingresar</button>
+          <button type="button" class="enlace-boton" id="ver-registro">Crear cuenta</button>
+        </form>
+        <form id="registrar-aporte" hidden>
+          <label for="correo-registro">Correo institucional</label>
+          <input id="correo-registro" type="email" required maxlength="180" placeholder="nombre@utem.cl" autocomplete="username">
+          <label for="clave-registro">Clave</label>
+          <input id="clave-registro" type="password" required minlength="12" maxlength="256" autocomplete="new-password" aria-describedby="ayuda-clave">
+          <p id="ayuda-clave" class="ayuda-aporte">Usa al menos 12 caracteres.</p>
+          <label for="clave-confirmacion">Confirmar clave</label>
+          <input id="clave-confirmacion" type="password" required minlength="12" maxlength="256" autocomplete="new-password">
+          <p class="ayuda-aporte"><a href="/biblioteca/privacidad.html#terminos-aporte">Leer los términos y condiciones para aportar</a></p>
+          <button type="submit">Aceptar términos y crear cuenta</button>
+          <button type="button" class="enlace-boton" id="ver-ingreso">Volver al ingreso</button>
+        </form>
+      </div>
+      <div id="flujo-aporte" hidden>
+        <p id="cuenta-aporte"></p>
+        <div id="terminos-pendientes" hidden>
+          <p>Lee los <a href="/biblioteca/privacidad.html#terminos-aporte">términos y condiciones para aportar</a>.</p>
+          <button type="button" id="aceptar-terminos">Aceptar términos y condiciones</button>
+        </div>
+        <form id="conectar-canvas" hidden>
+          <h3>Aportar desde Canvas</h3>
+          <p>Conecta tu sesión para elegir los ramos que quieres aportar. La biblioteca verifica el correo de tu perfil y usa la cookie en memoria para consultar Canvas en modo de solo lectura.</p>
+          <label for="cookie-aporte">Cookie de Canvas</label>
+          <input id="cookie-aporte" type="password" required autocomplete="off" spellcheck="false" maxlength="16384">
+          <button type="submit">Conectar Canvas</button>
+        </form>
+        <form id="elegir-ramos" hidden>
+          <fieldset><legend>Ramos para aportar</legend><div id="cursos-aporte"></div></fieldset>
+          <button type="submit">Revisar aporte</button>
+        </form>
+        <section id="plan-aporte" hidden aria-labelledby="plan-titulo">
+          <h3 id="plan-titulo">Revisa el material que se incorporará</h3>
+          <div id="detalle-aporte"></div>
+          <p>El catálogo público reúne material de curso y enunciados de tareas de distintos semestres. Los archivos de nuevos aportes se verifican en Canvas.</p>
+          <label class="casilla"><input id="autorizar-aporte" type="checkbox"> Tengo permiso para distribuir los materiales que voy a aportar.</label>
+          <button type="button" id="confirmar-aporte">Confirmar aporte</button>
+        </section>
+        <button type="button" id="desconectar-aporte" class="enlace-boton" hidden>Desconectar Canvas</button>
+        <button type="button" id="salir-aporte" class="enlace-boton">Cerrar sesión</button>
+      </div>
+    </section>
+  </main>
+  <footer class="ancho pie-biblioteca">
+    <span>Proyecto estudiantil independiente</span>
+    <a href="/biblioteca/privacidad.html">Política de privacidad</a>
+  </footer>
+  <dialog id="visor" aria-labelledby="titulo-visor">
+    <header class="visor-cabecera">
+      <div><p id="ramo-visor"></p><h2 id="titulo-visor">Vista previa</h2></div>
+      <button id="cerrar-visor" type="button">Cerrar</button>
+    </header>
+    <div id="contenido-visor"></div>
+  </dialog>
+</body>
+</html>

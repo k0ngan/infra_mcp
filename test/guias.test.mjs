@@ -164,6 +164,17 @@ test("conserva una cita del material y borra una inventada", () => {
   assert.match(limpio, /lo otro\./);
 });
 
+test("varias citas en un solo parentesis se revisan una por una", () => {
+  // El filtro miraba un parentesis con una sola clave adentro, y los modelos
+  // juntan varias. Ahora las guias usan el mismo filtro que el ayudante.
+  const limpio = limpiarProsa(
+    "Entra hasta la unidad IV (anuncio:131609, archivo:999) y nada mas que agregar aqui.",
+    PERMITIDAS,
+  );
+  assert.match(limpio, /\(anuncio:131609\)/);
+  assert.doesNotMatch(limpio, /archivo:999/);
+});
+
 test("un parentesis normal sobrevive", () => {
   const texto = "Conviene repasar la unidad 2 (ver los apuntes) antes de la prueba del viernes.";
   assert.equal(limpiarProsa(texto, PERMITIDAS), texto);

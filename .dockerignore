@@ -5,6 +5,8 @@ metricas
 trabajos
 salida
 usuarios.json
+secretos
+entregas
 .env
 .git
 .claude

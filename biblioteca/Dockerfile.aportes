@@ -1,0 +1,7 @@
+FROM node:24-slim
+WORKDIR /srv
+COPY --from=canvas /src /srv/mcp/src
+# migrar-cuentas.mjs entra porque este es el unico contenedor que monta
+# /cuentas, donde vive el SQLite del que se migra.
+COPY aportes.mjs cuentas.mjs avisos.mjs migrar-cuentas.mjs ./
+CMD ["node", "aportes.mjs"]

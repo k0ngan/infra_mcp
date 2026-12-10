@@ -5,9 +5,12 @@
 # guias. El MCP de Canvas entra por `npm ci`, fijado por commit en el
 # package-lock, no por una carpeta hermana del disco.
 #
-# Lo que NO entra es el modelo: Ollama se queda en el anfitrion. Meter los pesos
-# en la imagen (entre 3 y 7 GB segun el modelo) la haria inmanejable y ademas le
-# quitaria la GPU, que es justo lo que hace que responda en segundos.
+# Lo que NO entra es el modelo, y eso sigue siendo verdad de esta imagen: meter
+# los pesos aca adentro (entre 3 y 7 GB segun el modelo) la haria inmanejable.
+# Lo que cambio es donde corre Ollama: ya no en el anfitrion, sino en su propio
+# contenedor (servicio `ollama` del docker-compose.yml), con la carpeta de pesos
+# del anfitrion montada y la GPU pasada por `gpus: all`. Asi no se duplica un
+# solo byte y sigue respondiendo en segundos. El detalle, en ese archivo.
 FROM node:24-slim
 
 # El conjunto minimo que compila el preambulo de web/src/latex.mjs:
@@ -33,8 +36,14 @@ WORKDIR /app
 # reaprovecha y reconstruir la imagen tarda segundos.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
+COPY --from=canvas /src /app/node_modules/mcp-canvas/src
 
 COPY web ./web
+# Las herramientas de mantencion entran a la imagen, y ya no es opcional: ahora
+# que Ollama vive en su contenedor y no se publica al anfitrion, `npm run banco`
+# solo puede medirlo desde aca adentro. Lo mismo vale para `npm run paridad`,
+# que compara el cuadro de adopcion contra la base: la red de datos es interna.
+COPY scripts ./scripts
 COPY usuarios.example.json ./
 
 # Las carpetas que se montan como volumenes. Se crean aca para que existan
@@ -53,7 +62,7 @@ ENV PLATAFORMA_HOST=0.0.0.0 \
     PLATAFORMA_SESIONES=/app/secretos/sesiones.json \
     PLATAFORMA_METRICAS=/app/metricas \
     PLATAFORMA_ENTREGAS=/app/entregas \
-    OLLAMA_URL=http://host.docker.internal:11434 \
+    OLLAMA_URL=http://ollama:11434 \
     PLATAFORMA_MODELO=gemma4:e4b
 
 EXPOSE 8080

@@ -27,6 +27,7 @@ import {
   hashearContrasena,
   verificarContrasena,
 } from "./auth.mjs";
+import { escribirUsuarios, hayBase, leerUsuarios } from "./datos.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 export const RAIZ = path.resolve(AQUI, "..", "..");
@@ -71,7 +72,7 @@ function archivoVacio() {
   return { canvas_base_url: "https://utem.instructure.com", usuarios: {} };
 }
 
-function leerArchivo(ruta = rutaDelArchivo()) {
+function leerDelDisco(ruta = rutaDelArchivo()) {
   if (!fs.existsSync(ruta)) return archivoVacio();
   try {
     const datos = JSON.parse(fs.readFileSync(ruta, "utf8"));
@@ -82,8 +83,97 @@ function leerArchivo(ruta = rutaDelArchivo()) {
   }
 }
 
-function escribirArchivo(datos, ruta = rutaDelArchivo()) {
-  fs.writeFileSync(ruta, `${JSON.stringify(datos, null, 2)}\n`, "utf8");
+/**
+ * La configuracion y los usuarios.
+ *
+ * ───────── El reparto, que es la decision que importa ─────────
+ *
+ * La CONFIGURACION sale siempre del archivo: `canvas_base_url` y la ruta del
+ * `mcp_canvas`. Y las PERSONAS salen de Postgres cuando la base esta.
+ *
+ * Ese corte no es estetico. `servidor.mjs` llama a `cargarUsuarios()` antes de
+ * escuchar y mata el proceso si falla, asi que si la ruta del MCP viviera en la
+ * base, una base que tarda en estar lista dejaria de ser un arranque lento y
+ * pasaria a ser un `restart: unless-stopped` en bucle. Con el reparto, la
+ * plataforma siempre sabe donde esta el MCP.
+ *
+ * Y si la base no contesta, se usan los usuarios del archivo. No es cinturon y
+ * tirantes: es el camino de `npm start` sin Docker, que el README promete.
+ *
+ * La forma del objeto que devuelve es IDENTICA a la del archivo, y eso es lo que
+ * deja que revisar(), derivarId() y las comprobaciones de choque de abajo no
+ * cambien una linea.
+ */
+async function leerArchivo(ruta = rutaDelArchivo()) {
+  const datos = leerDelDisco(ruta);
+  const enLaBase = await leerUsuarios();
+
+  /*
+   * Una base VACIA no tapa al archivo, y esto no es una cortesia: sin esta
+   * condicion, levantar Postgres por primera vez hacia que la plataforma
+   * dijera «sin usuarios todavia» y ofreciera crear un administrador nuevo,
+   * dejando afuera a los que ya existian. Se vio en el primer arranque.
+   *
+   * Que la base este vacia y el archivo no significa una sola cosa —todavia no
+   * se corrio `npm run migrar-usuarios`—, y significa solo esa, porque toda
+   * escritura va a los dos lados: si alguien borrara al ultimo usuario, el
+   * archivo quedaria vacio tambien. Asi que no hay forma de que esto resucite a
+   * nadie que se haya querido borrar.
+   */
+  let origen;
+  if (enLaBase && Object.keys(enLaBase).length > 0) {
+    datos.usuarios = enLaBase;
+    origen = "base";
+  } else {
+    origen = enLaBase ? "archivo (la base esta vacia: falta migrar)" : "archivo";
+  }
+
+  // No enumerable a proposito: este objeto se serializa tal cual a usuarios.json
+  // cuando se escribe, y una propiedad normal terminaria guardada en el archivo
+  // de configuracion. Paso: la primera version dejo un `"origen": "base"` dentro
+  // del JSON. Asi se puede leer desde el codigo y JSON.stringify no la ve.
+  Object.defineProperty(datos, "origen", { value: origen, enumerable: false });
+  return datos;
+}
+
+/**
+ * Escribe en los dos lados: la base primero, el archivo despues.
+ *
+ * La base primero porque es de donde se lee: si falla, no se toca el archivo y
+ * no queda nada a medias. El archivo despues y siempre, no como respaldo
+ * muerto: es un espejo vivo, asi que apagar la base no hace desaparecer a
+ * nadie y `npm start` sin Docker sigue funcionando.
+ *
+ * Dos destinos, un solo camino de escritura. Todo lo que modifica usuarios pasa
+ * por aqui, que es lo que evita que se separen.
+ */
+async function escribirArchivo(datos, ruta = rutaDelArchivo()) {
+  const enLaBase = hayBase();
+  if (enLaBase && !(await escribirUsuarios(datos.usuarios))) {
+    throw new Error(
+      "No se pudo guardar en la base de datos, asi que no se cambio nada. " +
+      "Revisa: docker compose ps datos",
+    );
+  }
+
+  try {
+    fs.writeFileSync(ruta, `${JSON.stringify(datos, null, 2)}\n`, "utf8");
+  } catch (error) {
+    // Aqui el orden ya no protege. Si la base guardo y el archivo no —disco
+    // lleno, montaje de solo lectura—, el cambio existe en un lado y no en el
+    // otro, y un EACCES pelado no lo dice. Hay que nombrarlo, porque ese archivo
+    // es el espejo que sostiene el camino sin Docker y el rollback.
+    if (enLaBase) {
+      throw new Error(
+        `El cambio SI quedo en la base de datos, pero no se pudo escribir ${ruta}: ` +
+        `${error.message}\n` +
+        "La plataforma sigue funcionando —lee de la base— pero ese archivo es el " +
+        "espejo y quedo atrasado: se pondra al dia con el proximo cambio que si " +
+        "se escriba. Arregla el disco o los permisos antes de apagar la base.",
+      );
+    }
+    throw error;
+  }
 }
 
 /** Valida el archivo entero antes de usarlo, para fallar temprano y claro. */
@@ -263,7 +353,7 @@ export async function cargarUsuarios() {
   if (cache) return cache;
 
   const ruta = rutaDelArchivo();
-  const datos = leerArchivo(ruta);
+  const datos = await leerArchivo(ruta);
   const baseUrl = revisar(datos, ruta);
 
   const directorioMcp = elegirMcp(datos.mcp_canvas);
@@ -284,7 +374,7 @@ export async function cargarUsuarios() {
     });
   }
 
-  cache = { ruta, directorioMcp, baseUrl, porId };
+  cache = { ruta, directorioMcp, baseUrl, porId, origen: datos.origen };
   return cache;
 }
 
@@ -352,7 +442,7 @@ export async function crearUsuario({ id, nombre, correo, contrasena, rol, vault,
   const correoNormalizado = String(correo || "").trim().toLowerCase();
   if (!CORREO_VALIDO.test(correoNormalizado)) throw fallo("El correo no es valido.");
 
-  const datos = leerArchivo();
+  const datos = await leerArchivo();
   const identificador = String(id || "").trim()
     ? normalizarId(id)
     : derivarId(correoNormalizado, datos.usuarios);
@@ -392,7 +482,7 @@ export async function crearUsuario({ id, nombre, correo, contrasena, rol, vault,
   revisar(datos, rutaDelArchivo());
 
   fs.mkdirSync(carpeta, { recursive: true });
-  escribirArchivo(datos);
+  await escribirArchivo(datos);
   olvidarCache();
   return obtenerUsuario(identificador);
 }
@@ -405,7 +495,7 @@ export async function crearUsuario({ id, nombre, correo, contrasena, rol, vault,
  */
 export async function eliminarUsuario(id) {
   const identificador = String(id || "").trim().toLowerCase();
-  const datos = leerArchivo();
+  const datos = await leerArchivo();
 
   if (!datos.usuarios[identificador]) throw fallo(`No existe un usuario "${identificador}".`, 404);
 
@@ -418,7 +508,7 @@ export async function eliminarUsuario(id) {
 
   const { vault } = datos.usuarios[identificador];
   delete datos.usuarios[identificador];
-  escribirArchivo(datos);
+  await escribirArchivo(datos);
   cerrarSesionesDe(identificador);
   olvidarCache();
   return { id: identificador, vault_conservado: vault };

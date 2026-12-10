@@ -13,7 +13,11 @@
     "banco": "node scripts/banco-de-modelos.mjs",
     "up": "npm run preparar && docker compose up -d --build",
     "down": "docker compose down",
-    "logs": "docker compose logs -f"
+    "logs": "docker compose logs -f",
+    "paridad": "node scripts/paridad-metricas.mjs",
+    "migrar-usuarios": "node scripts/migrar-usuarios.mjs",
+    "paridad-busqueda": "node scripts/paridad-busqueda.mjs",
+    "test:biblioteca": "python -m unittest discover -s biblioteca -p \"test_*.py\""
   },
   "engines": {
     "node": ">=18"

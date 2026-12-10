@@ -31,24 +31,22 @@
 
       <ul class="ventajas">
         <li>
-          <span class="marca" aria-hidden="true">&check;</span>
           <span><strong>Todo tu semestre en un solo lugar</strong>
           Apuntes, PDF, tareas y anuncios de cada ramo, ordenados y etiquetados solos.</span>
         </li>
         <li>
-          <span class="marca" aria-hidden="true">&check;</span>
           <span><strong>Guias que citan tu material, no internet</strong>
           Cada seccion se verifica contra la fuente: lo que no esta en tus apuntes, no entra.</span>
         </li>
         <li>
-          <span class="marca" aria-hidden="true">&check;</span>
           <span><strong>Tu cuenta es tuya</strong>
-          Tu material no se mezcla con el de nadie, y hacia Canvas no sale nada que no hayas confirmado tu.</span>
+          La biblioteca pública muestra los recursos autorizados para compartir. Las entregas en Canvas requieren tu confirmación.</span>
         </li>
       </ul>
 
       <p class="acceso-pie">
-        Plataforma de estudio &middot; INFB6074 Infraestructura para Ciencia de Datos
+        Plataforma de estudio &middot; INFB6074 Infraestructura para Ciencia de Datos ·
+        <a href="/biblioteca/" style="color: inherit">Biblioteca pública UTEM</a>
       </p>
     </section>
 
@@ -89,51 +87,64 @@
 
   <!-- ───────── Aplicacion ───────── -->
   <div id="app" class="app" hidden>
-    <!-- Con el teclado, llegar al contenido costaba pasar por los nueve items
-         del menu, uno por uno, en cada panel. -->
     <a class="salto" href="#contenido">Saltar al contenido</a>
 
-    <aside class="lateral">
+    <!--
+      La lateral, plegable.
+
+      Paso por tres formas: lateral navy con indice numerado (bien para nueve
+      secciones), cabecera horizontal (al quedar tres), y ahora lateral otra vez
+      pero plegable. Lo que resuelve el pliegue es el conflicto real entre las
+      dos: la navegacion se quiere al costado, y el chat y el material se quieren
+      anchos. Con tres items no hace falta que la columna este siempre.
+
+      Plegada no deja iconos: este proyecto no tiene iconos, y media palabra
+      cortada se lee peor que nada. Queda la tira con el boton y se acabo.
+    -->
+    <aside class="lateral" id="lateral">
       <div class="lateral-cabecera">
-        <h1>Plataforma de estudio</h1>
-        <p>UTEM &middot; INFB6074</p>
+        <button id="plegar" class="plegar" type="button"
+                aria-expanded="true" aria-controls="menu-lateral">
+          <span aria-hidden="true">&#8801;</span>
+          <span class="solo-lectores">Mostrar u ocultar el menú</span>
+        </button>
+        <div class="identidad">
+          <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="" width="52" height="52">
+          <span>Plataforma de estudio <small>UTEM &middot; INFB6074</small></span>
+        </div>
       </div>
 
-      <nav class="lateral-nav">
-        <div class="nav-seccion">
-          <p class="nav-titulo">Estudio</p>
-          <div class="nav-items">
-            <button class="nav-item activa" data-panel="material" aria-current="page">Material</button>
-            <button class="nav-item" data-panel="archivos">Archivos</button>
-            <button class="nav-item" data-panel="grafo">Grafo</button>
-            <button class="nav-item" data-panel="guias">Guias</button>
-            <button class="nav-item" data-panel="chat">Chat</button>
-            <button class="nav-item" data-panel="tareas">Tareas</button>
-          </div>
-        </div>
-        <div class="nav-seccion">
-          <p class="nav-titulo">Mi cuenta</p>
-          <div class="nav-items">
-            <button class="nav-item" data-panel="cuenta">Cookie de Canvas</button>
-            <button class="nav-item" data-panel="encuesta">Encuesta</button>
-            <button class="nav-item" data-panel="usuarios" id="nav-usuarios" hidden>Usuarios</button>
-            <button class="nav-item" data-panel="adopcion" id="nav-adopcion" hidden>Adopcion</button>
-          </div>
-        </div>
+      <!--
+        Tres secciones y dos de administrador. Lo que se fue y por que:
+
+          Archivos  se fundio en Material. Eran la misma pregunta partida en dos
+                    pantallas: "que tengo" y "que tengo de este ramo".
+          Guias     se fundio en Estudiar, junto al chat. Las dos le preguntan al
+                    mismo material; separarlas obligaba a elegir la herramienta
+                    antes de saber que se queria.
+          Tareas    paso a ser un aviso arriba de Material.
+          Grafo     se elimino. Se veia bien y no contestaba ninguna pregunta.
+          Encuesta  se elimino.
+      -->
+      <nav class="menu" id="menu-lateral" aria-label="Secciones">
+        <button class="nav-item activa" data-panel="material" aria-current="page">Material</button>
+        <button class="nav-item" data-panel="estudiar">Estudiar</button>
+        <button class="nav-item" data-panel="cuenta">Cookie de Canvas</button>
+        <button class="nav-item" data-panel="usuarios" id="nav-usuarios" hidden>Usuarios</button>
+        <button class="nav-item" data-panel="adopcion" id="nav-adopcion" hidden>Adopcion</button>
+        <a class="nav-item nav-externo" href="/biblioteca/">Biblioteca pública &rarr;</a>
       </nav>
     </aside>
 
     <div class="principal">
       <header class="superior">
-        <div class="izquierda">
-          <div class="usuario-actual">
-            <span class="nombre" id="yo-nombre"></span>
-            <span class="rol" id="yo-correo"></span>
-          </div>
-          <span id="yo-rol" class="etiqueta-rol"></span>
-          <span id="estado-sesion" class="insignia muerta">sin sesion de Canvas</span>
+        <div class="usuario-actual">
+          <span class="nombre" id="yo-nombre"></span>
+          <span class="rol" id="yo-correo"></span>
         </div>
-        <div class="derecha">
+        <span id="yo-rol" class="etiqueta-rol"></span>
+        <span id="estado-sesion" class="insignia muerta">sin sesion de Canvas</span>
+        <div class="superior-acciones">
           <button id="tema" class="boton suave" type="button">Modo oscuro</button>
           <button id="salir" class="boton suave" type="button">Salir</button>
         </div>
@@ -143,13 +154,37 @@
 
         <!-- Material -->
         <section id="panel-material" class="panel">
+          <!--
+            Dos vistas, una sola pantalla, igual que la biblioteca publica: la
+            lista de ramos, y el material de un ramo. Entrar REEMPLAZA en vez de
+            agregar abajo. Agregar abajo dejaba la grilla de nueve tarjetas
+            encima del material que se venia a ver, y habia que scrollear
+            pasando por donde ya se habia decidido no mirar.
+          -->
+          <div id="vista-cursos">
           <h2 class="titulo-panel">Material</h2>
           <p class="bajada">
-            Lo que esta sincronizado en tu vault. Se lee del disco, asi que sigue
-            aca aunque la sesion de Canvas haya vencido.
+            Lo que está sincronizado en tu vault. Se lee del disco, así que sigue
+            acá aunque la sesión de Canvas haya vencido.
           </p>
+          <p id="ruta-vault" class="mono ruta-vault"></p>
 
           <div id="aviso-material" class="nota" hidden></div>
+
+          <!--
+            Las tareas pendientes avisan aqui en vez de tener su propia pantalla.
+            Es algo que te busca, no un sitio al que ir: si no hay nada por
+            entregar, lo correcto es que no ocupe espacio, y eso un item de menu
+            no lo puede hacer. La pantalla de entrega sigue existiendo y se abre
+            desde este aviso.
+          -->
+          <div id="aviso-pendientes" class="aviso-tareas" hidden>
+            <div class="aviso-tareas-texto">
+              <strong id="pendientes-cuantas"></strong>
+              <span id="pendientes-proxima" class="ayuda"></span>
+            </div>
+            <button id="abrir-entregas" class="boton suave" type="button">Ver y entregar</button>
+          </div>
 
           <div class="card">
             <h3>Traer mis ramos de Canvas</h3>
@@ -169,16 +204,41 @@
           </div>
 
           <div class="card">
-            <h3>Vault</h3>
-            <p id="ruta-vault" class="mono"></p>
-          </div>
-
-          <div class="card">
             <div class="fila reparte">
               <h3>Cursos sincronizados</h3>
               <button id="recargar" class="boton suave" type="button">Recargar</button>
             </div>
             <div id="cursos" class="rejilla"></div>
+          </div>
+
+          <!--
+            Lo que antes era la pantalla "Archivos". Era la misma pregunta que
+            esta partida en dos: arriba "qué ramos tengo" y aquí "qué tengo de
+            este ramo". Tenerlas separadas obligaba a cambiar de pantalla para
+            seguir el mismo hilo.
+          -->
+          </div><!-- /vista-cursos -->
+
+          <!--
+            El material de un ramo. Sin tarjeta que lo envuelva: cada grupo de
+            archivos ya es una, y anidarlas es lo que hacia que esto pareciera
+            una pantalla dentro de otra.
+          -->
+          <div id="vista-ramo" hidden>
+            <button id="volver-cursos" class="volver-cursos" type="button">
+              &larr; Volver a mis ramos
+            </button>
+
+            <h2 class="titulo-panel" id="titulo-archivos"></h2>
+            <p id="resumen-ramo" class="bajada"></p>
+
+            <p class="ayuda">
+              Los adjuntos marcados en ámbar existen pero el ayudante no puede
+              leerlos: les falta extraer el texto.
+            </p>
+
+            <div id="listado-ramo"></div>
+            <div id="aviso-archivos" class="nota" hidden></div>
           </div>
         </section>
 
@@ -260,33 +320,14 @@
           </div>
         </section>
 
-        <!-- Encuesta -->
-        <section id="panel-encuesta" class="panel" hidden>
-          <h2 class="titulo-panel">Encuesta</h2>
-          <p class="bajada">
-            Cinco preguntas, una sola obligatoria. Sirve para saber si la
-            plataforma te sirvio de verdad o solo funciono. Puedes responderla de
-            nuevo cuando quieras: se guarda la ultima.
-          </p>
-
-          <div class="card">
-            <div id="encuesta-preguntas"></div>
-            <div class="fila">
-              <button id="enviar-encuesta" class="boton" type="button">Guardar respuestas</button>
-              <span id="encuesta-cuando" class="nota-inline"></span>
-            </div>
-            <div id="aviso-encuesta" class="nota" hidden></div>
-          </div>
-        </section>
 
         <!-- Adopcion (solo administradores) -->
         <section id="panel-adopcion" class="panel" hidden>
           <h2 class="titulo-panel">Adopcion</h2>
           <p class="bajada">
-            Quien termino el recorrido, cuanto usa la plataforma, si sigue
-            entrando y si respondio la encuesta. Son datos personales de gente
-            del curso: no salen del disco de esta maquina y solo los ve un
-            administrador.
+            Quién terminó el recorrido, cuánto usa la plataforma y si sigue
+            entrando. Son datos personales de gente del curso: no salen del disco
+            de esta máquina y solo los ve un administrador.
           </p>
 
           <div id="adopcion-totales" class="fila"></div>
@@ -303,43 +344,13 @@
                 <tr>
                   <th scope="col">Usuario</th><th scope="col">Termino</th>
                   <th scope="col">Pasos</th><th scope="col">Uso</th>
-                  <th scope="col">Dias activos</th><th scope="col">Ultima vez</th>
-                  <th scope="col">Encuesta</th>
+                  <th scope="col">Días activos</th><th scope="col">Última vez</th>
                 </tr>
               </thead>
               <tbody id="tabla-adopcion"></tbody>
             </table>
             </div>
           </div>
-
-          <div class="card">
-            <h3>Respuestas de la encuesta</h3>
-            <div id="adopcion-respuestas"></div>
-          </div>
-        </section>
-
-        <!-- Archivos -->
-        <section id="panel-archivos" class="panel" hidden>
-          <h2 class="titulo-panel">Archivos del ramo</h2>
-          <p class="bajada">
-            Todo lo que tienes guardado de ese ramo en el vault, por tipo. Los
-            adjuntos marcados en ambar existen pero el ayudante no puede leerlos:
-            les falta extraer el texto.
-          </p>
-
-          <div class="card">
-            <div class="fila">
-              <div class="campo ancho">
-                <label for="archivos-ramo">Ramo</label>
-                <select id="archivos-ramo"></select>
-              </div>
-              <button id="ver-archivos" class="boton" type="button">Ver</button>
-            </div>
-            <div id="resumen-ramo" class="fila"></div>
-          </div>
-
-          <div id="listado-ramo"></div>
-          <div id="aviso-archivos" class="nota" hidden></div>
         </section>
 
         <!-- Tareas pendientes y entrega -->
@@ -409,163 +420,155 @@
           </div>
         </section>
 
-        <!-- Grafo -->
-        <section id="panel-grafo" class="panel" hidden>
-          <h2 class="titulo-panel">Grafo del vault</h2>
-          <p class="bajada">
-            Todo tu vault de una vez, como el grafo global de Obsidian. Cada
-            ramo sale como una isla, porque los enlaces solo existen dentro de
-            un mismo ramo: los crean los modulos al apuntar a sus paginas,
-            tareas y archivos.
-          </p>
-
-          <div class="card">
-            <div class="fila">
-              <button id="ver-grafo" class="boton" type="button">Dibujar todo</button>
-              <button id="reencuadrar" class="boton suave" type="button">Encuadrar</button>
-              <button id="soltar-fijados" class="boton suave" type="button" hidden>Soltar fijados</button>
-              <span class="campo-inline" id="resumen-grafo"></span>
-            </div>
-          </div>
-
-          <div class="card">
-            <!-- Enfocable para que cerrar el cajon con Escape devuelva el foco
-                 aqui, que es de donde salio. El grafo en si se maneja con el
-                 puntero: las mismas notas se abren con el teclado desde
-                 Archivos, y eso esta anotado en el README. -->
-            <canvas id="lienzo-grafo" class="lienzo-grafo" width="1400" height="900"
-                    tabindex="0" role="img" aria-label="Grafo de notas del vault"></canvas>
-            <div id="globo" class="globo" hidden></div>
-          </div>
-          <div id="leyenda-grafo" class="leyenda"></div>
-          <p class="ayuda">
-            <strong>Rueda</strong> para acercar y alejar &middot;
-            <strong>arrastra el fondo</strong> para moverte &middot;
-            <strong>arrastra un punto</strong> y queda fijado donde lo sueltes &middot;
-            <strong>pulsa</strong> un punto para leer la nota, o uno ya fijado para soltarlo.
-          </p>
-          <div id="aviso-grafo" class="nota" hidden></div>
-
-          <aside id="cajon" class="cajon" aria-labelledby="cajon-titulo" tabindex="-1" hidden>
-            <div class="cajon-cabecera">
-              <div>
-                <h3 id="cajon-titulo"></h3>
-                <span id="cajon-tipo" class="etiqueta-rol"></span>
-              </div>
-              <div class="fila">
-                <a id="cajon-abrir" class="boton" target="_blank" rel="noopener" hidden>Abrir archivo</a>
-                <button id="cajon-cerrar" class="boton suave" type="button">Cerrar</button>
-              </div>
-            </div>
-            <pre id="cajon-cuerpo" class="cajon-cuerpo"></pre>
-          </aside>
-        </section>
 
         <!-- Guias -->
-        <section id="panel-guias" class="panel" hidden>
-          <div class="fila encabeza">
-            <div>
-              <h2 class="titulo-panel">Guias de estudio</h2>
-              <p class="bajada">
-                La guia se arma solo con pasajes de tu propio material, se valida
-                cita por cita y recien ahi se compila a PDF. Las secciones y las
-                citas las decide la plataforma; el modelo solo redacta.
-              </p>
-            </div>
-            <span id="estado-modelo-guias" class="insignia muerta">modelo sin comprobar</span>
-          </div>
 
-          <div class="card">
-            <h3>Armar una guia</h3>
-            <div class="fila">
-              <div class="campo ancho">
-                <label for="guia-ramo">Ramo</label>
-                <select id="guia-ramo"></select>
+        <!--
+          Estudiar: el chat y las guias en una sola pantalla.
+
+          Estaban separadas y era un corte artificial. Las dos le preguntan al
+          MISMO material del vault y las dos empiezan igual: eligiendo un ramo y
+          escribiendo un tema. Tenerlas en dos items obligaba a elegir la
+          herramienta antes de saber que se queria.
+
+          Por eso comparten composer y comparten el selector de ramo. Lo unico
+          que cambia entre los dos modos es que hace el boton de enviar: uno
+          contesta en pantalla, el otro compila un PDF.
+
+          El chat va primero porque es lo mas usado, y eso esta medido, no
+          supuesto: 10 de los 27 eventos registrados son chat.mensaje.
+        -->
+        <section id="panel-estudiar" class="panel" hidden>
+          <div class="estudiar">
+
+            <header class="estudiar-cabecera">
+              <div class="modos-estudiar" role="tablist" aria-label="Que quieres hacer">
+                <button class="modo-estudiar activo" role="tab" aria-selected="true"
+                        data-modo-estudiar="preguntar" type="button">Preguntar</button>
+                <button class="modo-estudiar" role="tab" aria-selected="false"
+                        data-modo-estudiar="guia" type="button">Armar guía</button>
               </div>
-              <div class="campo ancho">
-                <label for="guia-tema">Tema</label>
-                <input id="guia-tema" type="text" placeholder="automatas finitos, o: que entra en la prueba 2">
+              <!-- El modelo se informa, no se elige: cual corre lo decide
+                   PLATAFORMA_MODELO en el servidor, y ofrecerlo aqui seria
+                   prometer algo que la pantalla no puede cumplir. -->
+              <span id="estado-modelo" class="insignia muerta">modelo sin comprobar</span>
+            </header>
+
+            <!-- Lo que se lee: la conversacion o las guias ya armadas. Es lo
+                 unico que scrollea. -->
+            <div class="estudiar-lienzo" id="estudiar-lienzo">
+              <div id="vista-preguntar" class="vista-estudiar">
+                <div id="chat-vacio" class="vacio-estudiar">
+                  <h2>Pregúntale a tus ramos</h2>
+                  <p>
+                    Busca en el material que tienes sincronizado y responde con
+                    eso. Si algo no está en tus apuntes te lo dice, en vez de
+                    inventarlo.
+                  </p>
+                </div>
+                <div id="conversacion" class="conversacion"></div>
+              </div>
+
+              <div id="vista-guia" class="vista-estudiar" hidden>
+                <div class="fila reparte">
+                  <h2 class="titulo-panel">Guías ya armadas</h2>
+                  <button id="recargar-guias" class="boton suave" type="button">Recargar</button>
+                </div>
+                <p class="bajada">
+                  La guía se arma solo con pasajes de tu propio material, se valida
+                  cita por cita y recién ahí se compila a PDF. Las secciones y las
+                  citas las decide la plataforma; el modelo solo redacta.
+                </p>
+                <div id="listado-guias" class="lista-notas"></div>
+                <div id="excluidas-guia" class="citas" hidden></div>
               </div>
             </div>
 
-            <div class="fila">
-              <div class="campo doble">
-                <label for="guia-titulo">Titulo de la guia</label>
-                <input id="guia-titulo" type="text" placeholder="se arma solo con el tema y la fecha">
+            <!-- El composer. Fijo abajo, como corresponde a algo donde se
+                 escribe: el contenido sube y la mano se queda en el mismo sitio. -->
+            <div class="composer-zona">
+              <div class="composer-chips">
+                <button id="chip-ramo" class="chip" type="button" aria-haspopup="dialog"
+                        aria-expanded="false" aria-controls="menu-composer">
+                  <span id="chip-ramo-texto">elige un ramo</span>
+                </button>
+                <button id="chip-sesion" class="chip chip-aviso" type="button" hidden></button>
               </div>
-              <div class="campo corto">
-                <label for="guia-fecha">Fecha de la prueba</label>
-                <input id="guia-fecha" type="date">
+
+              <form class="composer" id="composer">
+                <button id="composer-mas" class="composer-mas" type="button"
+                        aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-composer"
+                        title="Ramo y opciones">
+                  <span aria-hidden="true">+</span>
+                  <span class="solo-lectores">Ramo y opciones</span>
+                </button>
+
+                <textarea id="composer-texto" class="composer-texto" rows="1"
+                          placeholder="¿Qué entra en la prueba 2?"
+                          aria-label="Tu pregunta o el tema de la guía"></textarea>
+
+                <button id="composer-enviar" class="composer-enviar" type="submit" title="Enviar">
+                  <span aria-hidden="true">↑</span>
+                  <span class="solo-lectores">Enviar</span>
+                </button>
+              </form>
+
+              <div id="aviso-composer" class="nota" hidden></div>
+              <p id="pie-composer" class="pie-composer"></p>
+            </div>
+
+            <!--
+              El menu del `+`. Aqui vive todo lo que antes eran ocho campos
+              sueltos en un formulario: el ramo, y los datos de la prueba que
+              solo sirven para la portada de la guia. Estan aqui y no en la barra
+              porque se tocan una vez y despues estorban.
+            -->
+            <div id="menu-composer" class="menu-composer" role="dialog"
+                 aria-label="Ramo y opciones de la guía" hidden>
+              <div class="menu-composer-grupo">
+                <label for="ramo-activo">Ramo</label>
+                <select id="ramo-activo"></select>
+                <p class="ayuda">
+                  Si está vacío, primero sincroniza tus ramos en Material.
+                </p>
               </div>
-              <div class="campo minimo">
-                <label for="guia-hora">Hora</label>
-                <input id="guia-hora" type="text" placeholder="18:00">
+
+              <div class="menu-composer-grupo" id="opciones-de-guia" hidden>
+                <label class="campo-inline">
+                  <input id="guia-sin-modelo" type="checkbox">
+                  <span>solo extractos literales de mi material, sin redactar</span>
+                </label>
+
+                <p class="menu-composer-titulo">Para la portada, si es para una prueba</p>
+                <div class="campo ancho">
+                  <label for="guia-titulo">Título</label>
+                  <input id="guia-titulo" type="text" placeholder="se arma solo con el tema y la fecha">
+                </div>
+                <div class="fila">
+                  <div class="campo corto">
+                    <label for="guia-fecha">Fecha</label>
+                    <input id="guia-fecha" type="date">
+                  </div>
+                  <div class="campo minimo">
+                    <label for="guia-hora">Hora</label>
+                    <input id="guia-hora" type="text" placeholder="18:00">
+                  </div>
+                  <div class="campo corto">
+                    <label for="guia-sala">Sala</label>
+                    <input id="guia-sala" type="text" placeholder="M1-307">
+                  </div>
+                </div>
               </div>
-              <div class="campo corto">
-                <label for="guia-sala">Sala</label>
-                <input id="guia-sala" type="text" placeholder="M1-307">
+
+              <div class="menu-composer-pie">
+                <button id="limpiar-chat" class="boton suave" type="button">Empezar de nuevo</button>
+                <button id="cerrar-menu-composer" class="boton suave" type="button">Listo</button>
               </div>
             </div>
 
-            <div class="fila">
-              <button id="armar-guia" class="boton" type="button">Armar la guia</button>
-              <label class="campo-inline">
-                <input id="guia-sin-modelo" type="checkbox">
-                <span>solo extractos literales de mi material, sin redactar</span>
-              </label>
-            </div>
-            <p id="aviso-modelo-guias" class="ayuda"></p>
-
-            <div id="aviso-guia" class="nota" hidden></div>
-            <div id="excluidas-guia" class="citas" hidden></div>
-          </div>
-
-          <div class="card">
-            <div class="fila reparte">
-              <h3>Guias ya armadas</h3>
-              <button id="recargar-guias" class="boton suave" type="button">Recargar</button>
-            </div>
-            <div id="listado-guias" class="lista-notas"></div>
           </div>
         </section>
 
-        <!-- Chat -->
-        <section id="panel-chat" class="panel" hidden>
-          <div class="fila encabeza">
-            <div>
-              <h2 class="titulo-panel">Preguntale a tus ramos</h2>
-              <p class="bajada">
-                Busca en el material que tienes sincronizado y responde con eso.
-                Si algo no esta en tus apuntes, te lo dice en vez de inventarlo.
-              </p>
-            </div>
-            <span id="estado-modelo" class="insignia muerta">modelo sin comprobar</span>
-          </div>
-
-          <div class="card">
-            <div class="fila">
-              <div class="campo ancho">
-                <label for="chat-ramo">Ramo</label>
-                <select id="chat-ramo"></select>
-              </div>
-              <button id="limpiar-chat" class="boton suave" type="button">Empezar de nuevo</button>
-            </div>
-          </div>
-
-          <div id="conversacion" class="conversacion"></div>
-
-          <div class="card">
-            <div class="campo">
-              <label for="chat-pregunta">Tu pregunta</label>
-              <textarea id="chat-pregunta" rows="3" placeholder="Por ejemplo: que entra en la prueba 2?"></textarea>
-            </div>
-            <div class="fila">
-              <button id="preguntar" class="boton" type="button">Preguntar</button>
-              <span class="campo-inline" id="nombre-modelo"></span>
-            </div>
-            <div id="aviso-chat" class="nota" hidden></div>
-          </div>
-        </section>
 
       </main>
     </div>

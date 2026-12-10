@@ -8,13 +8,14 @@
    secciones y tablas, y se notaba que era lo primero que salio.
 
    Esto es lo contrario y es mas fiel: un impreso. Filetes de 1 px en vez de
-   cajas, un indice numerado en vez de una barra de pestanas, serif editorial
-   para la estructura y monoespaciada para el dato. Casi sin esquinas
-   redondeadas, casi sin sombras, y el blanco puesto donde separa.
+   cajas, un indice numerado en vez de una barra de pestanas, casi sin esquinas
+   redondeadas, casi sin sombras, y el blanco puesto donde separa. La parte
+   tipografica de esa idea —serif para la estructura, monoespaciada para el
+   dato— se deshizo despues porque no se leia; el porque esta mas abajo.
 
-   La estructura —lateral, barra superior, paneles— se queda como estaba, que es
-   la de cualquier panel administrativo y la que funciona para nueve secciones.
-   Lo que cambia es el tratamiento.
+   La lateral navy con el indice numerado tambien se fue, y por el mismo tipo de
+   razon: tenia sentido con nueve secciones y dejo de tenerlo con tres. Ahora la
+   navegacion es una cabecera horizontal, la misma de la biblioteca publica.
 
    ───────── La paleta: tres valores y se acabo ─────────
 
@@ -30,22 +31,29 @@
    marcas distinguibles para sus seis tipos de nota, y ahi salen todas del mismo
    eje azul-tinta en vez del arcoiris que habia.
 
-   ───────── Las fuentes: sin CDN, con caracter ─────────
+   ───────── Las fuentes: la del sistema, porque se lee ─────────
 
    La plataforma tiene que levantar sin red, asi que traer una fuente por CDN no
-   es una opcion. Lo que si se puede es elegir bien dentro de lo que ya esta
-   instalado:
+   es una opcion. Dentro de lo que ya esta instalado, esto era Palatino para la
+   estructura y una monoespaciada para el dato, con el argumento de que serif +
+   monoespaciada es la pareja de un documento tecnico y que esto produce
+   documentos.
 
-     Palatino para la estructura. Es una serif de libro de verdad, con caja alta
-     elegante; no la Georgia que sale por descarte. `ui-serif` la resuelve en
-     Apple y «Palatino Linotype» en Windows.
+   El argumento era bonito y el resultado no se leia, asi que se cambio. El
+   problema no era la Palatino: era que la monoespaciada no estaba puesta en el
+   dato. Estaba en los rotulos, las pills, las celdas de tabla, los botones y
+   los campos —cuarenta reglas—, casi todas a 11 o 13 px y en gris aguado. Una
+   monoespaciada en texto de interfaz cuesta el doble de leer, y a ese cuerpo y
+   ese contraste no hay familia que lo arregle.
 
-     Cascadia o Consolas para el dato: rotulos, cifras, rutas, identificadores y
-     los propios botones. Monoespaciada donde hay dato —que es donde significa
-     algo— y no como disfraz de «esto es tecnico».
+   Ahora hay una sola familia para la interfaz, la del sistema (`system-ui`, que
+   en Windows cae en Segoe UI), y la monoespaciada quedo donde de verdad
+   significa algo: en `.mono`, que son rutas, hashes e identificadores, donde
+   importa que cada caracter ocupe lo mismo y que el 0 no se confunda con la O.
 
-   No hay sans, y es a proposito: serif + monoespaciada es la pareja de un
-   documento tecnico, que es lo que esto produce.
+   Lo que se pierde es el caracter editorial de la pantalla, y conviene decirlo
+   en vez de fingir que no: esto se ve mas generico que antes. Se eligio asi a
+   proposito. Una herramienta de estudio que cuesta leer no compensa con estilo.
 
    Los nombres de los tokens se conservan aunque sus valores cambien por
    completo: el grafo se dibuja en canvas y `app.js` los lee de aqui
@@ -53,73 +61,89 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── Papel, tinta, acento ── */
-  --background: 42 30% 96%;          /* papel, apenas calido */
-  --foreground: 211 58% 12%;         /* tinta: el #021C36 de la marca */
-  --card: 42 36% 98.5%;              /* la hoja de encima: campos, globo, lienzo */
-  --muted: 42 16% 92%;
-  --muted-foreground: 211 13% 40%;   /* tinta aguada: rotulos y metadatos */
+  /* ── La paleta de la biblioteca publica ──
+     Los valores salen tal cual de web/public/biblioteca/biblioteca.css. La
+     plataforma y la biblioteca son el mismo proyecto y se abrian como dos
+     aplicaciones distintas: una en azul UTEM con esquinas a escuadra, la otra en
+     petroleo con tarjetas redondeadas. Ahora es una sola. */
+  --background: 44 24% 96%;          /* #f7f6f2, el papel calido de la biblioteca */
+  --foreground: 206 33% 14%;         /* #172530 */
+  --card: 0 0% 100%;                 /* las fichas son blancas, no papel */
+  --muted: 44 16% 93%;
+  --muted-foreground: 197 8% 35%;    /* #505b60, el gris de los metadatos */
 
-  --primary: 209 100% 30%;           /* el acento, #004E9A */
-  --primary-foreground: 42 36% 98%;
-  --primary-strong: 209 100% 22%;
-  --primary-soft: 209 44% 93%;
+  /* El acento es el PETROLEO, no el azul UTEM. El azul #004E9A se queda en el
+     escudo y en nada mas. */
+  --primary: 193 61% 17%;            /* #103743 */
+  --primary-foreground: 0 0% 100%;
+  --primary-strong: 193 61% 12%;
+  --primary-soft: 190 26% 94%;       /* #edf4f5, el fondo de los avisos */
 
-  /* Sin colores de estado. Apuntan a la tinta o al acento a proposito: lo que
-     distingue un estado de otro es la palabra, la versalita y el punto. */
-  --accent: 209 100% 30%;
-  --accent-soft: 209 44% 93%;
-  --destructive: 211 58% 12%;
-  --success: 209 100% 30%;
-  --warning: 211 58% 12%;
-  --info: 209 100% 30%;
+  /* El verde lima de los botones. Es el unico color saturado de la biblioteca y
+     se usa solo para la accion principal: si se repartiera, dejaria de decir
+     "esto es lo que hay que pulsar". */
+  --verde: 85 65% 74%;               /* #c5e792 */
+  --verde-fuerte: 85 73% 80%;        /* #d7f3a9, el hover */
+  --sobre-verde: 150 25% 13%;        /* #182b23 */
 
-  --border: 42 14% 83%;              /* el filete: 1 px y nada mas */
-  --border-strong: 211 16% 56%;
-  --input: 42 14% 76%;
-  --ring: 209 100% 30%;
+  --accent: 199 53% 28%;             /* #21546c, los enlaces */
+  --accent-soft: 190 26% 94%;
+  --destructive: 206 33% 14%;
+  --success: 155 27% 31%;            /* #396758, el verde de los metadatos */
+  --warning: 206 33% 14%;
+  --info: 199 53% 28%;
 
-  /* Las esquinas no son todas iguales. Casi todo a escuadra; 2 px solo donde
-     algo se pulsa, para que el dedo note que es un control. */
-  --radius-sm: 0px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 0px;
+  --border: 44 14% 82%;              /* #d6d3cb, la linea */
+  --border-strong: 192 18% 83%;      /* #cad9dc, el borde de las fichas */
+  --input: 194 15% 67%;              /* #9eb3b9 */
+  --ring: 192 64% 46%;               /* #289fc0, el foco */
 
-  /* Una sola sombra, y solo para lo que de verdad flota por encima de la
-     pagina: el cajon y el globo del grafo. Lo demas se separa con un filete. */
+  /* ── Las formas ──
+     Esto es lo que mas cambia. Antes era "casi sin esquinas redondeadas" a
+     proposito, porque la pantalla imitaba un impreso. La biblioteca usa .65rem
+     en las fichas y .4rem en los controles, y entre las dos coherencias gana la
+     de que sean la misma aplicacion. */
+  --radius-sm: .4rem;
+  --radius-md: .4rem;
+  --radius-lg: .65rem;
+  --radius-xl: .65rem;
+
   --sombra-card: none;
-  --shadow-color: 211 58% 12%;
-  --sombra-alta: 0 18px 40px -16px hsl(var(--shadow-color) / .28);
+  --shadow-color: 206 33% 14%;
+  --sombra-alta: 0 18px 40px -16px hsl(var(--shadow-color) / .22);
 
-  /* Los dos de la marca que si se usan. El verde #7AB82F queda fuera: con tres
-     valores en total, el tercero es el acento y no caben dos. */
   --utem-azul: #004E9A;
   --utem-azul-noche: #021C36;
 
-  --sidebar-bg: 211 58% 12%;
-  --sobre-tinta: 42 28% 93%;         /* lo que se lee encima de la tinta */
-  --sobre-tinta-suave: 42 12% 62%;
-  /* El acento tiene dos caras. Sobre papel va el azul oscuro de la marca;
-     sobre la tinta de la lateral y de la portada ese mismo azul desaparece,
-     asi que ahi va su version clara. Mismo valor en los dos temas: esas dos
-     superficies son oscuras tanto de dia como de noche. */
-  --acento-sobre-tinta: 205 88% 68%;
+  --sidebar-bg: 193 61% 17%;
+  --sobre-tinta: 44 28% 95%;
+  --sobre-tinta-suave: 194 10% 72%;
+  --acento-sobre-tinta: 85 65% 74%;
 
   /* ── Tipografia ── */
-  --serif: ui-serif, "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
-  --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  /* La del sistema, sin pedir nada por red. Antes esto era Palatino para los
+     titulos y una monoespaciada para TODO lo demas —rotulos, pills, celdas,
+     botones, campos—, casi siempre en el tamano mas chico y en gris claro. Se
+     veia intencionado y se leia mal: una monoespaciada en texto de interfaz
+     cuesta el doble de leer, y a 12 px en gris no hay tipografia que lo salve.
+     Se cambio porque no se leia, no porque la idea anterior fuera fea. */
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Monoespaciada de verdad, y solo donde el dato la necesita: rutas, hashes e
+     identificadores, donde importa que cada caracter ocupe lo mismo y que el 0
+     no se confunda con la O. */
+  --code: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
 
   /* En rem y fija: esto es una herramienta, no una portada, y el tipo fluido
      en producto solo hace que nada case.
      La JERARQUIA —de --t-md para arriba— va a razon 1.25, que es lo que hace
      que un titulo se lea como titulo. Los tres de abajo estan mas juntos a
-     proposito y no son pasos de jerarquia: son tres papeles distintos que se
-     cruzan con la familia y la caja. 11 px va siempre en versalitas con
-     interletraje, que se ve mas chico de lo que mide; 13 px es monoespaciada,
-     que a igual cuerpo se ve mas grande que la serif; y 15 px es la serif
-     corrida. Opticamente los tres se separan bien aunque el numero diga que
-     estan a 1.15. Subirlos a 1.25 daria prosa de 17 px en una pantalla densa. */
+     proposito y no son pasos de jerarquia: son tres papeles distintos. 11 px va
+     siempre en versalitas con interletraje, que se ve mas chico de lo que mide;
+     13 px es el dato y los controles; y 15 px es la prosa corrida. Antes esos
+     tres papeles se separaban tambien por familia —serif contra
+     monoespaciada—; al quedar una sola familia, lo que los separa es el cuerpo,
+     la caja y el color, y por eso el de 11 px lleva versalitas sin excepcion.
+     Subirlos a 1.25 daria prosa de 17 px en una pantalla densa. */
   --t-xs: .6875rem;   /* 11 */
   --t-sm: .8125rem;   /* 13 */
   --t-md: .9375rem;   /* 15 */
@@ -139,38 +163,43 @@
 }
 
 [data-theme="dark"] {
-  --background: 213 38% 8%;
-  --foreground: 42 22% 90%;          /* papel calido sobre tinta: no blanco puro */
-  --card: 213 30% 11%;
-  --muted: 213 22% 16%;
-  --muted-foreground: 213 12% 62%;
+  /* ── El oscuro, derivado del petroleo ──
+     La biblioteca no tiene modo oscuro: es `color-scheme: light` y punto. Este
+     se derivo bajando el petroleo hasta fondo y subiendo el papel, en vez de
+     inventar otra paleta. El verde lima NO se toca: es el unico color saturado y
+     funciona igual sobre los dos fondos, asi que la accion principal se ve igual
+     de dia y de noche. */
+  --background: 194 22% 9%;          /* petroleo llevado a fondo */
+  --foreground: 44 22% 90%;
+  --card: 195 25% 13%;
+  --muted: 195 18% 18%;
+  --muted-foreground: 195 10% 64%;
 
-  --primary: 205 88% 68%;
-  --primary-foreground: 213 60% 8%;
-  --primary-strong: 205 92% 78%;
-  --primary-soft: 209 40% 17%;
+  --primary: 190 35% 72%;            /* el petroleo no se lee sobre si mismo */
+  --primary-foreground: 194 40% 10%;
+  --primary-strong: 190 40% 82%;
+  --primary-soft: 195 25% 18%;
 
-  --accent: 205 88% 68%;
-  --accent-soft: 209 40% 17%;
-  --destructive: 42 22% 90%;
-  --success: 205 88% 68%;
-  --warning: 42 22% 90%;
-  --info: 205 88% 68%;
+  --verde: 85 65% 74%;               /* el mismo de dia */
+  --verde-fuerte: 85 73% 80%;
+  --sobre-verde: 150 25% 13%;
 
-  --border: 213 18% 22%;
-  --border-strong: 213 14% 48%;
-  --input: 213 18% 30%;
-  --ring: 205 88% 68%;
+  --accent: 190 35% 72%;
+  --accent-soft: 195 25% 18%;
+  --destructive: 44 22% 90%;
+  --success: 120 24% 65%;            /* #8fbf8a */
+  --warning: 44 22% 90%;
+  --info: 190 35% 72%;
 
-  --shadow-color: 213 60% 2%;
-  --sombra-alta: 0 18px 40px -16px hsl(var(--shadow-color) / .7);
+  --border: 195 18% 22%;             /* #2b3d44 */
+  --border-strong: 195 14% 40%;
+  --input: 195 18% 30%;
+  --ring: 192 64% 56%;
 
-  --sidebar-bg: 213 44% 5%;
-  --sobre-tinta: 42 24% 90%;
-  --sobre-tinta-suave: 213 10% 58%;
-  --acento-sobre-tinta: 205 88% 68%;
-
-  color-scheme: dark;
+  --sidebar-bg: 194 30% 11%;
+  --sobre-tinta: 44 22% 90%;
+  --sobre-tinta-suave: 195 10% 60%;
+  --acento-sobre-tinta: 85 65% 74%;
 }
 
 * { box-sizing: border-box; }
@@ -183,7 +212,7 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 1rem;
   line-height: 1.55;
   background: hsl(var(--background));
@@ -192,7 +221,7 @@ body {
 }
 
 /* El control lleva monoespaciada: es dato, no prosa. */
-button, input, select, textarea { font-family: var(--mono); font-size: var(--t-sm); color: inherit; }
+button, input, select, textarea { font-family: var(--sans); font-size: var(--t-sm); color: inherit; }
 ::selection { background: hsl(var(--primary) / .2); }
 
 /* Las cifras de una columna tienen que cuadrar unas sobre otras. */
@@ -222,7 +251,7 @@ button, input, select, textarea { font-family: var(--mono); font-size: var(--t-s
   padding: 12px 20px;
   background: hsl(var(--foreground));
   color: hsl(var(--background));
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-sm);
   letter-spacing: .04em;
   text-decoration: none;
@@ -236,148 +265,228 @@ button, input, select, textarea { font-family: var(--mono); font-size: var(--t-s
 
 /* ───────── Armazon ───────── */
 
-.app { display: grid; grid-template-columns: 268px 1fr; min-height: 100dvh; }
+/* ───────── La lateral, plegable ─────────
+
+   Tres formas en una tarde y esta es la que resuelve el conflicto de verdad: la
+   navegacion se quiere al costado, y el chat y el material se quieren anchos.
+   Con tres items no hace falta que la columna este siempre puesta.
+
+   El ancho vive en una variable para que el pliegue sea cambiar un numero y no
+   recalcular una grilla en dos sitios. */
+
+.app {
+  --lateral: 16.75rem;
+  display: grid;
+  grid-template-columns: var(--lateral) 1fr;
+  min-height: 100dvh;
+}
+
+/* Plegada: solo la tira con el boton. Sin iconos a proposito —este proyecto no
+   tiene— porque media palabra cortada se lee peor que nada. */
+.app.plegada { --lateral: 3.25rem; }
 
 /* `min-width: 0` no es un detalle: un item de grilla trae `min-width: auto`, o
-   sea que se niega a encogerse por debajo de su contenido. Con eso puesto, la
-   tabla de siete columnas estiraba la columna entera a 520 px y sacaba de
-   cuadro la pagina completa en el telefono, por mas `overflow-x` que tuviera su
-   envoltura. Con esto, la que se desplaza es la tabla y no la pagina. */
+   sea que se niega a encogerse por debajo de su contenido. Sin esto una tabla
+   ancha empuja la columna entera y saca de cuadro la pagina en el telefono. */
 .app > .lateral, .app > .principal { min-width: 0; }
-
-/* ───────── El indice ─────────
-   Lo que antes era una barra de pestanas ahora es la pagina de contenidos de un
-   impreso: tinta plena, numeros colgando del margen y el titulo en serif. */
 
 .lateral {
   display: flex;
   flex-direction: column;
   background: hsl(var(--sidebar-bg));
   color: hsl(var(--sobre-tinta));
-  /* En oscuro la tinta de la lateral y el papel del fondo quedan a cuatro
-     puntos de luminosidad y la columna se perdia. El filete la separa. */
   border-right: 1px solid hsl(var(--border));
+  overflow: hidden;
 }
 
-.lateral-cabecera { padding: var(--e-lg) var(--e-md) var(--e-md) var(--e-lg); }
-.lateral-cabecera h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: var(--t-lg);
-  font-weight: 400;
-  line-height: 1.2;
-}
-.lateral-cabecera p {
-  margin: var(--e-sm) 0 0;
-  font-family: var(--mono);
-  font-size: var(--t-xs);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: hsl(var(--sobre-tinta-suave));
+.lateral-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-sm);
+  padding: var(--e-md) var(--e-sm) var(--e-md) var(--e-sm);
+  min-height: 4.25rem;
 }
 
-.lateral-nav { flex: 1; padding: var(--e-sm) var(--e-md) var(--e-lg) var(--e-lg); overflow-y: auto; counter-reset: indice; }
-.nav-seccion + .nav-seccion { margin-top: var(--e-lg); }
-.nav-titulo {
-  margin: 0 0 var(--e-sm);
-  font-family: var(--mono);
-  font-size: var(--t-xs);
-  font-weight: 400;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: hsl(var(--sobre-tinta-suave));
-}
-.nav-items { display: flex; flex-direction: column; }
-
-.nav-item {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 7px 0;
+.plegar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
   border: 0;
-  background: transparent;
-  font-family: var(--serif);
-  font-size: var(--t-md);
-  text-align: left;
-  color: hsl(var(--sobre-tinta) / .82);
+  border-radius: var(--radius-md);
+  background: none;
+  color: hsl(var(--sobre-tinta));
+  font-size: 1.25rem;
+  line-height: 1;
   cursor: pointer;
 }
-.nav-item + .nav-item { border-top: 1px solid hsl(var(--sobre-tinta) / .1); }
 
-/* El numero cuelga del margen: es la asimetria de una pagina de contenidos y
-   deja todos los titulos alineados con el resto de la columna. */
-.nav-item::before {
-  counter-increment: indice;
-  content: counter(indice, decimal-leading-zero);
-  position: absolute;
-  left: -24px;
-  font-family: var(--mono);
+.plegar:hover { background: hsl(var(--sobre-tinta) / .12); }
+.plegar:focus-visible { outline: 2px solid hsl(var(--acento-sobre-tinta)); outline-offset: 2px; }
+
+/* La firma desaparece al plegar; el boton se queda. */
+/* El escudo mas chico que en la biblioteca: alla la cabecera es ancha y aqui
+   son 16.75 rem compartidos con el texto, que se partia en dos lineas. */
+.lateral .identidad { min-width: 0; font-weight: 700; font-size: var(--t-sm); }
+.lateral .logo-utem { width: 2.25rem; height: 2.25rem; }
+.lateral .identidad span { min-width: 0; }
+.lateral .identidad small {
+  display: block;
+  margin-top: .15rem;
   font-size: var(--t-xs);
+  font-weight: 400;
   color: hsl(var(--sobre-tinta-suave));
 }
-.nav-item:hover { color: hsl(var(--sobre-tinta)); }
 
-/* El activo no se marca con una pildora de fondo sino como se marca en un
-   impreso: subrayado y a tinta plena. */
+.app.plegada .lateral .identidad,
+.app.plegada .menu { display: none; }
+
+.menu {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--e-sm) var(--e-sm) var(--e-lg);
+  overflow-y: auto;
+}
+
+.nav-item {
+  padding: var(--e-sm) var(--e-md);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: hsl(var(--sobre-tinta-suave));
+  font-size: var(--t-md);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-item:hover { background: hsl(var(--sobre-tinta) / .1); color: hsl(var(--sobre-tinta)); }
+
+/* El activo con el verde lima, que es el color de "esto es lo que importa" en
+   toda la aplicacion. Un filete a la izquierda y no un fondo lleno: sobre la
+   tinta de la lateral, un bloque verde grita mas que el contenido. */
 .nav-item.activa {
   color: hsl(var(--sobre-tinta));
-  text-decoration: underline;
-  text-decoration-color: hsl(var(--acento-sobre-tinta));
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 hsl(var(--verde));
+  background: hsl(var(--sobre-tinta) / .07);
 }
-.nav-item.activa::before { color: hsl(var(--acento-sobre-tinta)); }
 
+.nav-item:focus-visible { outline: 2px solid hsl(var(--acento-sobre-tinta)); outline-offset: -2px; }
 
-/* ───────── Barra superior ───────── */
+/* El enlace que sale de la aplicacion va al fondo: no es una seccion mas. */
+.nav-externo {
+  margin-top: auto;
+  padding-top: var(--e-md);
+  color: hsl(var(--acento-sobre-tinta));
+}
+.nav-externo:hover { text-decoration: underline; background: none; }
+
+/* ───────── La barra de la cuenta ───────── */
+
+.principal { display: flex; flex-direction: column; min-width: 0; }
 
 .superior {
   display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--e-md);
   flex-wrap: wrap;
-  gap: var(--e-sm) var(--e-md);
-  align-items: baseline;
-  justify-content: space-between;
-  padding: var(--e-md) var(--e-xl) var(--e-sm);
+  min-height: 4.25rem;
+  padding: var(--e-sm) var(--e-xl);
   border-bottom: 1px solid hsl(var(--border));
 }
-.superior .izquierda { display: flex; align-items: baseline; gap: var(--e-md); flex-wrap: wrap; }
-.superior .derecha { display: flex; align-items: center; gap: var(--e-sm); }
 
-.usuario-actual { display: flex; flex-direction: column; line-height: 1.3; }
-.usuario-actual .nombre { font-size: var(--t-md); }
-.usuario-actual .rol { font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .06em; color: hsl(var(--muted-foreground)); }
+.superior-acciones { display: flex; gap: var(--e-sm); margin-left: auto; }
+
+.usuario-actual {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.usuario-actual .nombre { font-size: var(--t-sm); font-weight: 600; color: hsl(var(--foreground)); }
+.usuario-actual .rol {
+  font-size: var(--t-xs);
+  color: hsl(var(--muted-foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contenido {
+  flex: 1;
+  min-height: 0;
+  padding: var(--e-lg) var(--e-xl) var(--e-2xl);
+  /* Columna flexible para que un panel pueda pedir el alto restante. Los demas
+     no lo piden y se siguen midiendo por su contenido: en una columna, un item
+     sin `flex` no se estira. */
+  display: flex;
+  flex-direction: column;
+}
+
+
 
 /* ───────── Contenido ─────────
-   Columna de medida legible, pegada a la izquierda. El blanco de la derecha es
-   deliberado: una pagina con todo el ancho lleno no se lee, se escanea. */
-
-.contenido { padding: var(--e-lg) var(--e-xl) var(--e-2xl); max-width: 66rem; }
+   Titulos, fichas y la rejilla de cursos. Estaban entre el layout viejo y
+   los controles, y se fueron de paso al reemplazar la cabecera por la
+   lateral; no tenian nada que ver con una cosa ni con la otra. */
 
 .titulo-panel {
   margin: 0 0 var(--e-xs);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: var(--t-2xl);
   font-weight: 400;
   line-height: 1.12;
   letter-spacing: -.015em;
 }
+
 .bajada { margin: 0 0 var(--e-lg); max-width: 56ch; font-size: var(--t-md); line-height: 1.65; color: hsl(var(--muted-foreground)); }
 
-/* La card deja de ser una caja. Lo que separa una seccion de la siguiente es un
-   filete y el aire de encima, igual que en un impreso. */
-.card { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-.card + .card,
-.nota + .card { margin-top: var(--e-lg); padding-top: var(--e-lg); border-top: 1px solid hsl(var(--border)); }
+.mono { font-family: var(--code); font-size: var(--t-sm); word-break: break-all; color: hsl(var(--muted-foreground)); }
+
+/* Las fichas de la biblioteca: blancas, borde de 1 px y radio .65rem. Antes
+   eran transparentes y se separaban con un filete, porque la pantalla imitaba un
+   impreso. Entre esa coherencia y la de que las dos pantallas del proyecto sean
+   la misma aplicacion, gana la segunda. */
+.card {
+  padding: var(--e-md);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
 .card h3 {
   margin: 0 0 var(--e-xs);
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: var(--t-lg);
   font-weight: 400;
   line-height: 1.25;
 }
+
 .card .ayuda { margin: 0 0 var(--e-md); max-width: 56ch; font-size: var(--t-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); }
 
-.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 var(--e-lg); }
+.nota + .card { margin-top: var(--e-md); }
+
+/* Tres columnas, como las fichas de ramo de la biblioteca (`biblioteca.css:67`).
+   Era `auto-fill` con un minimo de 230 px, y al plegar la lateral se iba a seis:
+   los nombres de ramo son largos y quedaban partidos en tres lineas. Un tope de
+   columnas es mas fiel que un minimo de ancho cuando el contenido es texto. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0 var(--e-lg);
+  max-width: 68rem;
+}
 
 /* El ramo es una entrada de indice, no una tarjeta. */
 .curso {
@@ -388,16 +497,19 @@ button, input, select, textarea { font-family: var(--mono); font-size: var(--t-s
   background: none;
   box-shadow: none;
 }
-.curso h4 { margin: 0; font-family: var(--serif); font-size: var(--t-md); font-weight: 400; line-height: 1.3; text-transform: capitalize; }
-.curso .meta { margin: var(--e-xs) 0 0; font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+
+.curso h4 { margin: 0; font-family: var(--sans); font-size: var(--t-md); font-weight: 400; line-height: 1.3; text-transform: capitalize; }
+
 .curso.actual h4 { font-weight: 700; }
+
+.curso .meta { margin: var(--e-xs) 0 0; font-family: var(--sans); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
 
 /* Que el ramo sea de este semestre se decia solo con el color del borde. Quien
    no distingue esos dos azules no se enteraba, asi que ahora tambien se lee. */
 .curso .semestre {
   display: inline-block;
   margin-top: var(--e-sm);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: .1em;
@@ -405,27 +517,57 @@ button, input, select, textarea { font-family: var(--mono); font-size: var(--t-s
   color: hsl(var(--primary));
 }
 
-.mono { font-family: var(--mono); font-size: var(--t-sm); word-break: break-all; color: hsl(var(--muted-foreground)); }
+.identidad { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+
+.identidad small {
+  display: block;
+  margin-top: .15rem;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: hsl(var(--muted-foreground));
+}
+
+.logo-utem { display: block; flex-shrink: 0; width: 3.25rem; height: 3.25rem; object-fit: contain; }
 
 /* ───────── Controles ─────────
    Dos pesos y nada mas: el que hace la accion va a tinta plena, el resto es un
    filete. Nada de que todo parezca igual de importante. */
 
+/* El verde lima de la biblioteca, con texto oscuro encima. Es el unico color
+   saturado del proyecto y marca la accion principal; repartirlo seria perder lo
+   unico que dice "esto es lo que hay que pulsar". */
 .boton {
-  padding: 9px 18px;
-  border: 1px solid hsl(var(--primary));
+  padding: .65rem 1.3rem;
+  border: 0;
   border-radius: var(--radius-md);
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  font-family: var(--mono);
+  background: hsl(var(--verde));
+  color: hsl(var(--sobre-verde));
+  font-family: var(--sans);
   font-size: var(--t-sm);
-  letter-spacing: .04em;
+  font-weight: 700;
+  min-height: 2.8rem;
   cursor: pointer;
 }
-.boton:hover { background: hsl(var(--primary-strong)); border-color: hsl(var(--primary-strong)); }
+.boton:hover { background: hsl(var(--verde-fuerte)); }
 
-.boton.suave { background: transparent; border-color: hsl(var(--input)); color: hsl(var(--foreground)); }
-.boton.suave:hover { border-color: hsl(var(--foreground)); }
+/* El secundario: transparente con un borde fino, el `.boton-contorno` de la
+   biblioteca. Eran dos nombres para el mismo estilo —el de alla entro al copiar
+   su cabecera— y se quedo uno: dos clases identicas hay que cambiarlas juntas y
+   alguna vez no se hace. */
+.boton.suave {
+  padding: .5rem 1rem;
+  min-height: 2.5rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-family: var(--sans);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  cursor: pointer;
+}
+.boton.suave:hover { background: hsl(var(--muted)); border-color: hsl(var(--border-strong)); }
+.boton.suave:disabled { opacity: .6; cursor: wait; }
 
 .boton.peligro { background: transparent; border-color: hsl(var(--input)); color: hsl(var(--muted-foreground)); }
 .boton.peligro:hover { background: hsl(var(--foreground)); border-color: hsl(var(--foreground)); color: hsl(var(--background)); }
@@ -437,9 +579,50 @@ select, input[type="text"], input[type="email"], input[type="password"], input[t
   border: 1px solid hsl(var(--input));
   border-radius: var(--radius-md);
   background: hsl(var(--card));
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-sm);
 }
+/* ───────── Pulsado ─────────
+ *
+ * Definido UNA vez y para todo lo que se pulsa. Antes no habia ningun `:active`
+ * en toda la hoja: cada boton tenia su `:hover` y ninguno confirmaba la
+ * pulsacion, asi que entre tocar y que pase algo no habia nada. En una pantalla
+ * donde sincronizar tarda medio minuto, ese hueco se siente como que no
+ * registro el clic y se vuelve a pulsar.
+ *
+ * Un nudo de 1 px y no una escala: agrandar al pulsar es el reflejo de
+ * plantilla, y ademas mueve el contenido de alrededor. Esto solo hunde el
+ * control, que es lo que hace un boton de verdad.
+ */
+.boton:active,
+.boton.suave:active,
+.plegar:active,
+.composer-mas:active,
+.composer-enviar:active,
+.chip:active,
+.nav-item:active,
+.modo-estudiar:active,
+.volver-cursos:active {
+  transform: translateY(1px);
+}
+
+/* Quien pidio menos movimiento no lo recibe, pero igual necesita saber que
+   pulso: se le cambia el fondo en vez de moverlo. */
+@media (prefers-reduced-motion: reduce) {
+  .boton:active,
+  .boton.suave:active,
+  .plegar:active,
+  .composer-mas:active,
+  .composer-enviar:active,
+  .chip:active,
+  .nav-item:active,
+  .modo-estudiar:active,
+  .volver-cursos:active {
+    transform: none;
+    filter: brightness(.94);
+  }
+}
+
 select:focus-visible, input:focus-visible, textarea:focus-visible,
 button:focus-visible, a:focus-visible, .nav-item:focus-visible {
   outline: 2px solid hsl(var(--ring));
@@ -473,13 +656,13 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .campo.corto { flex: 1 1 140px; }
 .campo.minimo { flex: 1 1 110px; }
 .campo label {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: hsl(var(--muted-foreground));
 }
-.campo-inline { display: flex; align-items: center; gap: var(--e-sm); font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+.campo-inline { display: flex; align-items: center; gap: var(--e-sm); font-family: var(--sans); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
 .escala input, .campo-inline input[type="checkbox"] { accent-color: hsl(var(--primary)); }
 
 /* ───────── Estados ─────────
@@ -490,7 +673,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
   display: inline-flex;
   align-items: center;
   gap: var(--e-sm);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -501,7 +684,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .insignia.muerta { color: hsl(var(--muted-foreground)); }
 
 .etiqueta-rol {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: .14em;
@@ -524,7 +707,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .nota strong {
   display: block;
   margin-bottom: 2px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: .12em;
@@ -541,14 +724,14 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .tabla th, .tabla td { padding: 9px var(--e-md) 9px 0; text-align: left; border-bottom: 1px solid hsl(var(--border)); }
 .tabla th {
   border-bottom: 1px solid hsl(var(--foreground));
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: hsl(var(--foreground));
 }
-.tabla td { font-family: var(--mono); font-size: var(--t-xs); }
+.tabla td { font-family: var(--sans); font-size: var(--t-xs); }
 .tabla tr:last-child td { border-bottom: 0; }
 
 /* Siete columnas en un telefono sacaban de cuadro la pagina entera. Se desplaza
@@ -589,24 +772,25 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .ayuda { font-size: var(--t-sm); line-height: 1.6; color: hsl(var(--muted-foreground)); }
 
 @media (max-width: 820px) {
+  /* La lateral pasa arriba y en fila: una columna de 268 px en un telefono se
+     come la mitad de la pantalla. */
   .app { grid-template-columns: 1fr; }
-  .lateral { border-bottom: 1px solid hsl(var(--border)); }
-  .lateral-nav { padding: var(--e-sm) var(--e-md) var(--e-md) var(--e-lg); }
-  .nav-items { flex-direction: row; flex-wrap: wrap; gap: 0 var(--e-lg); }
-  .nav-item + .nav-item { border-top: 0; }
+  .app.plegada { --lateral: auto; }
+  .lateral { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+  .menu { flex-direction: row; flex-wrap: wrap; gap: var(--e-xs); padding: 0 var(--e-sm) var(--e-sm); }
+  .nav-externo { margin-top: 0; padding-top: var(--e-sm); }
+  .superior { padding: var(--e-sm) var(--e-md); }
   .contenido { padding: var(--e-md) var(--e-md) var(--e-xl); }
-  .superior { padding: var(--e-md); }
 
-  /* En el escritorio la densidad del impreso esta bien; con el dedo, 38 px de
-     alto se falla. Solo aqui, para no inflar el escritorio. */
+  /* En el escritorio la densidad esta bien; con el dedo, 38 px de alto se
+     falla. Solo aqui, para no inflar el escritorio. */
   .nav-item, .boton { min-height: 44px; }
   .boton { padding: 11px 18px; }
+  .composer-mas, .composer-enviar { width: 44px; height: 44px; }
 }
 
-/* Debajo de los 400 px el relleno se come el ancho util. */
 @media (max-width: 400px) {
   .contenido { padding: var(--e-md) 12px var(--e-xl); }
-  .superior { padding: 12px; }
   .titulo-panel { font-size: var(--t-xl); }
 }
 
@@ -632,11 +816,11 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
   background: hsl(var(--sidebar-bg));
   color: hsl(var(--sobre-tinta));
 }
-.sello { margin: 0; font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .22em; text-transform: uppercase; color: hsl(var(--sobre-tinta-suave)); }
+.sello { margin: 0; font-family: var(--sans); font-size: var(--t-xs); letter-spacing: .22em; text-transform: uppercase; color: hsl(var(--sobre-tinta-suave)); }
 .acceso-presentacion h1 {
   margin: 0;
   max-width: 17ch;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: clamp(2.1rem, 1.1rem + 2.8vw, 3.5rem);
   font-weight: 400;
   line-height: 1.03;
@@ -654,24 +838,25 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
   line-height: 1.6;
   color: hsl(var(--sobre-tinta) / .7);
 }
-.ventajas li strong { display: block; font-family: var(--serif); font-size: var(--t-md); font-weight: 400; color: hsl(var(--sobre-tinta)); }
-/* La palomita del HTML sobra: el numero dice lo mismo y ademas ordena. */
-.ventajas .marca { display: none; }
+.ventajas li strong { display: block; font-family: var(--sans); font-size: var(--t-md); font-weight: 400; color: hsl(var(--sobre-tinta)); }
+/* La palomita que el HTML traia se quito del HTML: la escondia esta regla, y
+   un span que solo existe para taparse es una linea que hay que leer tres veces
+   antes de entender que no hace nada. El numero dice lo mismo y ademas ordena. */
 .ventajas li::before {
   counter-increment: ventaja;
   content: counter(ventaja, decimal-leading-zero);
   position: absolute;
   left: 0;
   top: var(--e-md);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   color: hsl(var(--acento-sobre-tinta));
 }
-.acceso-pie { margin: var(--e-md) 0 0; font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .06em; color: hsl(var(--sobre-tinta-suave)); }
+.acceso-pie { margin: var(--e-md) 0 0; font-family: var(--sans); font-size: var(--t-xs); letter-spacing: .06em; color: hsl(var(--sobre-tinta-suave)); }
 
 .acceso-panel { display: flex; align-items: center; padding: var(--e-2xl) 5vw; }
 .acceso-card { width: 100%; max-width: 23rem; }
-.acceso-card h2 { margin: 0 0 var(--e-xs); font-family: var(--serif); font-size: var(--t-xl); font-weight: 400; }
+.acceso-card h2 { margin: 0 0 var(--e-xs); font-family: var(--sans); font-size: var(--t-xl); font-weight: 400; }
 .acceso-card .ayuda { margin: 0 0 var(--e-md); }
 .acceso-card .campo { margin-bottom: var(--e-md); }
 .acceso-card .campo input { width: 100%; }
@@ -685,7 +870,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -718,7 +903,7 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .turno.mio .quien { color: hsl(var(--primary)); }
 .turno .quien {
   margin: 0 0 var(--e-sm);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: .14em;
@@ -729,15 +914,41 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 .turno.pensando .texto { color: hsl(var(--muted-foreground)); font-style: italic; }
 
 .citas { display: flex; flex-wrap: wrap; gap: var(--e-sm) var(--e-md); margin-top: var(--e-md); padding-top: var(--e-sm); border-top: 1px solid hsl(var(--border)); }
-.cita { font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+.cita { font-family: var(--sans); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
 .cita::before { content: "["; }
 .cita::after { content: "]"; }
 .citas .rotulo {
   align-self: center;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   letter-spacing: .1em;
   text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Lo que el modelo decidio buscar. Va debajo de las citas y mas apagado: las
+   citas son de donde salio la respuesta, esto es como la fue a buscar. */
+.rastro { display: flex; flex-wrap: wrap; gap: var(--e-sm) var(--e-md); margin-top: var(--e-sm); }
+.rastro .rotulo {
+  align-self: center;
+  font-family: var(--sans);
+  font-size: var(--t-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+.busqueda { font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+.busqueda::before { content: "«"; }
+.busqueda::after { content: "»"; }
+/* La busqueda que no trajo nada tambien se muestra: que el ayudante haya ido a
+   mirar y no haya encontrado es informacion, no un hueco que convenga tapar. */
+.busqueda.vacia { text-decoration: line-through; opacity: .7; }
+/* Lo que hizo despues de buscar: leer de a uno y revisarse. Mas apagado todavia,
+   porque es trazabilidad y no respuesta. */
+.trabajo {
+  margin: var(--e-xs) 0 0;
+  font-size: var(--t-xs);
+  font-style: italic;
   color: hsl(var(--muted-foreground));
 }
 
@@ -745,20 +956,20 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
 
 .grupo-archivos { margin-top: var(--e-lg); }
 .grupo-archivos h3 { display: flex; align-items: baseline; gap: var(--e-sm); }
-.grupo-archivos h3 .cuenta { font-family: var(--mono); font-size: var(--t-xs); font-weight: 400; color: hsl(var(--muted-foreground)); }
+.grupo-archivos h3 .cuenta { font-family: var(--sans); font-size: var(--t-xs); font-weight: 400; color: hsl(var(--muted-foreground)); }
 
 .lista-notas { display: flex; flex-direction: column; margin-top: var(--e-sm); }
 .nota-item { display: flex; align-items: baseline; gap: var(--e-md); padding: 7px 0; border-top: 1px solid hsl(var(--border)); font-size: var(--t-sm); }
 .nota-item .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nota-item .id { font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+.nota-item .id { font-family: var(--sans); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
 
-.marca-chica { font-family: var(--mono); font-size: var(--t-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.marca-chica { font-family: var(--sans); font-size: var(--t-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 /* «Le falta texto» se subraya ondulado, como lo marca un corrector. */
 .marca-chica.falta { color: hsl(var(--foreground)); text-decoration: underline wavy; text-underline-offset: 3px; }
 .marca-chica.ok { color: hsl(var(--primary)); }
 
 .nota-item .abrir {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   letter-spacing: .06em;
   color: hsl(var(--primary));
@@ -767,102 +978,21 @@ textarea { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; }
   white-space: nowrap;
 }
 
-.dato { display: flex; flex-direction: column; min-width: 110px; padding: 0; border: 0; border-radius: 0; background: none; }
-.dato .cifra { font-family: var(--serif); font-size: var(--t-xl); line-height: 1.1; }
-.dato .rotulo { font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
-.dato.alerta .cifra { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 
-/* ───────── Grafo ───────── */
-
-/* El grafo se dibuja en canvas y no en SVG: con 1.252 notas, actualizar
-   2.600 elementos del DOM por cuadro dejaba la animacion en 2 cuadros por
-   segundo. En canvas es un solo elemento y se repinta entero. */
-.lienzo-grafo { display: block; width: 100%; height: auto; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); touch-action: none; }
-
-.globo {
-  position: fixed;
-  z-index: 30;
-  max-width: 320px;
-  padding: var(--e-sm) 10px;
-  border: 1px solid hsl(var(--foreground));
-  background: hsl(var(--card));
-  box-shadow: var(--sombra-alta);
-  font-size: var(--t-sm);
-  line-height: 1.45;
-  pointer-events: none;
-}
-.globo strong { display: block; }
-.globo span { font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
-
-.leyenda { display: flex; flex-wrap: wrap; gap: var(--e-sm) var(--e-md); margin-top: var(--e-md); font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .04em; color: hsl(var(--muted-foreground)); }
-.leyenda span { display: flex; align-items: center; gap: 6px; }
-.leyenda i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-
-/* La entrada de ramo es un boton: lleva a sus archivos. */
-button.curso { position: relative; width: 100%; text-align: left; color: inherit; cursor: pointer; }
-button.curso:hover h4 { text-decoration: underline; text-underline-offset: 3px; }
-button.curso .ir {
-  display: block;
-  margin-top: var(--e-sm);
-  font-family: var(--mono);
-  font-size: var(--t-xs);
-  letter-spacing: .06em;
-  color: hsl(var(--primary));
-  opacity: 0;
-  transition: opacity .15s ease;
-}
-button.curso:hover .ir, button.curso:focus-visible .ir { opacity: 1; }
-
-/* Cajon de la nota que se abre al pulsar un punto. */
-.cajon {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(560px, 94vw);
-  display: flex;
-  flex-direction: column;
-  background: hsl(var(--background));
-  border-left: 1px solid hsl(var(--foreground));
-  box-shadow: var(--sombra-alta);
-  z-index: 20;
-}
-.cajon-cabecera {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--e-md);
-  padding: var(--e-md) var(--e-lg);
-  border-bottom: 1px solid hsl(var(--border));
-}
-.cajon-cabecera h3 { margin: 0 0 var(--e-xs); }
-.cajon-cabecera .boton { padding: 6px 12px; text-decoration: none; }
-.cajon-cuerpo {
-  flex: 1;
-  margin: 0;
-  padding: var(--e-lg);
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: var(--mono);
-  font-size: var(--t-sm);
-  line-height: 1.7;
-}
-
-/* ───────── Adopcion y encuesta ───────── */
+/* ───────── Adopcion ───────── */
 
 /* Las cuatro cifras de arriba. Sin tarjetas y sin numero gigante de color: la
    cifra en serif, el rotulo en versalitas debajo y un filete que las separa en
    columnas, como el cuadro de un informe. */
 .metrica { flex: 1 1 150px; padding: 0 var(--e-md); border: 0; border-left: 1px solid hsl(var(--border)); border-radius: 0; background: none; }
 .metrica:first-child { padding-left: 0; border-left: 0; }
-.metrica .cifra { font-family: var(--serif); font-size: var(--t-2xl); font-weight: 400; line-height: 1.05; color: hsl(var(--foreground)); }
-.metrica .rotulo { margin-top: var(--e-xs); font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.metrica .cifra { font-family: var(--sans); font-size: var(--t-2xl); font-weight: 400; line-height: 1.05; color: hsl(var(--foreground)); }
+.metrica .rotulo { margin-top: var(--e-xs); font-family: var(--sans); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
 .metrica .detalle { font-size: var(--t-sm); color: hsl(var(--muted-foreground)); }
 
 /* Si / no de una columna. Ya traia la palabra escrita, que es lo que de verdad
    vale; ahora el peso y el tachado hacen el resto, sin gastar un color. */
-.pill { display: inline-block; font-family: var(--mono); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; }
+.pill { display: inline-block; font-family: var(--sans); font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; }
 .pill.si { font-weight: 700; color: hsl(var(--primary)); }
 .pill.no { color: hsl(var(--foreground)); text-decoration: line-through; }
 .pill.tibio { color: hsl(var(--muted-foreground)); }
@@ -874,13 +1004,13 @@ button.curso:hover .ir, button.curso:focus-visible .ir { opacity: 1; }
   padding: 1px 0;
   border: 1px solid hsl(var(--border-strong));
   text-align: center;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   color: hsl(var(--muted-foreground));
 }
 .pasos span.hecho { border-color: hsl(var(--primary)); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 
-.nota-inline { font-family: var(--mono); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
+.nota-inline { font-family: var(--sans); font-size: var(--t-xs); color: hsl(var(--muted-foreground)); }
 
 /* Una pregunta de la encuesta. */
 .pregunta { padding: var(--e-md) 0; border-bottom: 1px solid hsl(var(--border)); }
@@ -896,8 +1026,429 @@ button.curso:hover .ir, button.curso:focus-visible .ir { opacity: 1; }
   gap: 6px;
   padding: 7px 12px;
   border: 1px solid hsl(var(--input));
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--t-xs);
   cursor: pointer;
 }
 .escala label:hover { border-color: hsl(var(--foreground)); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Estudiar: el chat y las guias, con un composer abajo.
+
+   ───────── Por que el campo va abajo y no en una tarjeta ─────────
+
+   Antes la conversacion estaba en el medio de la pagina y el campo de escribir
+   en una tarjeta DEBAJO. Con dos preguntas ya habia que scrollear la pagina
+   entera para volver a escribir, y la respuesta nueva aparecia arriba, fuera de
+   la vista. O sea que la interaccion mas repetida de la plataforma —y la mas
+   usada: 10 de 27 eventos son chat.mensaje— era la que peor estaba resuelta.
+
+   Ahora el panel ocupa el alto disponible y se parte en tres: cabecera fija,
+   lienzo que scrollea solo, y composer fijo abajo. El contenido sube y la mano
+   se queda en el mismo sitio.
+
+   ───────── Por que una capsula y no una caja ─────────
+
+   El resto de la pantalla es un impreso: filetes de 1 px y esquinas a escuadra.
+   El composer es la excepcion deliberada, y tiene una razon que no es la moda:
+   es el unico sitio de la plataforma donde se escribe en prosa, y una capsula
+   redondeada dice "escribe aqui" sin un rotulo. El radio grande esta reservado
+   para eso; si se repitiera en las tarjetas, dejaria de significar nada.
+
+   Los colores salen de los mismos tokens que todo lo demas, asi que funciona en
+   los dos temas: en oscuro es la capsula oscura que se pidio, y en claro es su
+   equivalente sin tener que mantener dos paletas.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Este panel pide el alto completo; los demas no. Las otras pantallas son
+   documentos que crecen hacia abajo, y darles alto fijo solo dejaria huecos. */
+#panel-estudiar {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* El relleno de abajo del area de contenido son 72 px, pensados para que una
+   pagina larga no termine pegada al borde. Aqui estorban: dejan el composer
+   flotando lejos del fondo en vez de apoyado en el. */
+.contenido:has(> #panel-estudiar:not([hidden])) {
+  padding-bottom: var(--e-md);
+}
+
+.estudiar {
+  display: flex;
+  flex-direction: column;
+  /* El alto lo pone la cadena de flex de arriba, no una resta con la altura de
+     la cabecera: esa cabecera envuelve y cambia de alto cuando el nombre no
+     cabe, que es justo lo que pasa en el telefono. */
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.estudiar-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-md);
+  flex-wrap: wrap;
+  padding-bottom: var(--e-sm);
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+/* Los dos modos. Un filete abajo marca el activo, igual que el indice numerado
+   del menu de arriba: el mismo recurso, no uno nuevo. */
+.modos-estudiar {
+  display: flex;
+  gap: var(--e-md);
+}
+
+.modo-estudiar {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: var(--e-xs) 0;
+  font-size: var(--t-md);
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.modo-estudiar:hover {
+  color: hsl(var(--foreground));
+}
+
+.modo-estudiar.activo {
+  color: hsl(var(--foreground));
+  border-bottom-color: hsl(var(--primary));
+}
+
+.modo-estudiar:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* ───────── El lienzo: lo unico que scrollea ───────── */
+
+.estudiar-lienzo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--e-md) 0;
+  /* Deja aire al final para que el ultimo mensaje no quede pegado al composer. */
+  scroll-padding-bottom: var(--e-lg);
+}
+
+.vista-estudiar {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+/* El vacio no es una pantalla en blanco con una frase gris: es donde se explica
+   que hace esto, que es justo cuando alguien lo necesita. */
+.vacio-estudiar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 40vh;
+  text-align: center;
+  padding: var(--e-lg) var(--e-md);
+}
+
+.vacio-estudiar h2 {
+  margin: 0 0 var(--e-sm);
+  font-size: var(--t-xl);
+  font-weight: 400;
+}
+
+.vacio-estudiar p {
+  margin: 0 auto;
+  max-width: 34rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.6;
+}
+
+/* ───────── El composer ───────── */
+
+.composer-zona {
+  flex-shrink: 0;
+  max-width: 48rem;
+  width: 100%;
+  margin: 0 auto;
+  padding-top: var(--e-sm);
+}
+
+.composer-chips {
+  display: flex;
+  gap: var(--e-sm);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--e-sm);
+  min-height: 1.75rem;
+}
+
+/* El ramo activo se ve SIEMPRE, sin abrir nada. Es el dato que cambia la
+   respuesta entera y esconderlo detras de un menu seria dejar a alguien
+   preguntandole al ramo equivocado sin saberlo. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-xs);
+  padding: 2px var(--e-sm);
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  font-size: var(--t-xs);
+  letter-spacing: .02em;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip:hover {
+  border-color: hsl(var(--border-strong));
+  color: hsl(var(--foreground));
+}
+
+.chip:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Sin sesion de Canvas se puede seguir preguntando —el vault esta en el disco—,
+   pero no sincronizar. El chip lo dice y lleva a arreglarlo de un clic. */
+.chip-aviso {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+  background: hsl(var(--primary-soft));
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--e-sm);
+  padding: var(--e-sm);
+  border: 1px solid hsl(var(--input));
+  border-radius: 1.5rem;
+  background: hsl(var(--card));
+}
+
+.composer:focus-within {
+  border-color: hsl(var(--border-strong));
+}
+
+.composer-texto {
+  flex: 1;
+  border: 0;
+  background: none;
+  resize: none;
+  /* Las tres de abajo pelean contra la regla global de `textarea`, que impone
+     `width: 100%` y `min-height: 96px`. Con el ancho al 100% el campo empuja el
+     `+` y el `↑` a la linea siguiente, y con los 96 px la capsula nace del alto
+     de tres renglones aunque haya uno. */
+  width: auto;
+  min-height: 0;
+  padding: var(--e-xs);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  color: hsl(var(--foreground));
+  /* Crece con el texto hasta un tope y despues scrollea. Sin tope, pegar media
+     pagina empuja el composer fuera de la pantalla. */
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.composer-texto:focus {
+  outline: none;
+}
+
+.composer-texto::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+/* 2.25rem = 36 px, y 44 px con el dedo (mas abajo). Nacieron en 32 px y eso
+   esta bajo el minimo tactil de 44x44: son los dos botones mas pulsados de la
+   pantalla y los dos mas chicos, que es justo al reves de como deberia ser. */
+.composer-mas,
+.composer-enviar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: var(--t-md);
+  line-height: 1;
+}
+
+.composer-mas {
+  border: 1px solid hsl(var(--border));
+  background: none;
+  color: hsl(var(--muted-foreground));
+}
+
+.composer-mas:hover,
+.composer-mas[aria-expanded="true"] {
+  border-color: hsl(var(--border-strong));
+  color: hsl(var(--foreground));
+}
+
+/* Verde, como cualquier accion principal de la biblioteca. Era petroleo y
+   desentonaba: es el boton mas pulsado de la aplicacion y era el unico que no
+   usaba el color que significa "esto es lo que hay que pulsar". */
+.composer-enviar {
+  border: 0;
+  background: hsl(var(--verde));
+  color: hsl(var(--sobre-verde));
+}
+
+.composer-enviar:hover:not(:disabled) {
+  background: hsl(var(--verde-fuerte));
+}
+
+.composer-enviar:disabled {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  cursor: not-allowed;
+}
+
+.composer-mas:focus-visible,
+.composer-enviar:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.pie-composer {
+  margin: var(--e-xs) 0 0;
+  text-align: center;
+  font-size: var(--t-xs);
+  color: hsl(var(--muted-foreground));
+  min-height: 1rem;
+}
+
+/* ───────── El menu del `+` ───────── */
+
+.menu-composer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - var(--e-lg));
+  bottom: auto;
+  top: auto;
+  /* Anclado sobre el composer, dentro del panel. Se posiciona desde JS con la
+     altura real de la zona del composer para no depender de numeros fijos. */
+  z-index: 20;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--e-md);
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: var(--radius-md);
+  background: hsl(var(--card));
+  box-shadow: var(--sombra-alta);
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-md);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.menu-composer-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-sm);
+}
+
+.menu-composer-grupo > label:first-child {
+  font-size: var(--t-xs);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+.menu-composer-titulo {
+  margin: var(--e-sm) 0 0;
+  font-size: var(--t-xs);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+.menu-composer-pie {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--e-sm);
+  padding-top: var(--e-sm);
+  border-top: 1px solid hsl(var(--border));
+}
+
+/* ───────── El aviso de tareas, arriba de Material ───────── */
+
+.aviso-tareas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-md);
+  flex-wrap: wrap;
+  padding: var(--e-sm) var(--e-md);
+  border: 1px solid hsl(var(--primary));
+  border-left-width: 3px;
+  background: hsl(var(--primary-soft));
+  margin-bottom: var(--e-md);
+}
+
+.aviso-tareas-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aviso-tareas strong {
+  font-size: var(--t-md);
+}
+
+/* ───────── Telefono ───────── */
+
+@media (max-width: 640px) {
+  .composer {
+    border-radius: 1.25rem;
+  }
+
+  .vacio-estudiar {
+    min-height: 30vh;
+  }
+}
+
+/* La ruta del vault: un dato, no una seccion. Tenia una tarjeta con titulo para
+   mostrar una sola linea de texto. */
+.ruta-vault {
+  margin: 0 0 var(--e-md);
+  font-size: var(--t-xs);
+}
+
+/* El enlace de vuelta. Va arriba del titulo y no abajo de la lista: es lo
+   primero que se busca al entrar por error a un ramo que no era. */
+.volver-cursos {
+  display: inline-block;
+  margin-bottom: var(--e-md);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: hsl(var(--primary));
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.volver-cursos:hover {
+  text-decoration: underline;
+}
+
+.volver-cursos:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

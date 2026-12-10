@@ -25,6 +25,7 @@ import {
   abrirSesion,
   cabeceraDeCookie,
   cabeceraDeCookieVacia,
+  cargarSesionesDeLaBase,
   cerrarSesion,
   leerCookieDeSesion,
   leerSesion,
@@ -43,6 +44,7 @@ import {
 import { ErrorDeCanvas, listarHerramientas, llamar } from "./canvas.mjs";
 import { archivosListos, entregar, guardarArchivo, olvidarArchivo, revisar } from "./entregas.mjs";
 import { EVENTOS, PREGUNTAS, encuestaDe, guardarEncuesta, registrar, resumen } from "./metricas.mjs";
+import { hayBase, resumenDeAdopcion, salud } from "./datos.mjs";
 import { estadoDelModelo, responder } from "./agente.mjs";
 import { archivoDeGuia, generarGuia, listarGuias } from "./guias.mjs";
 import { sincronizarCursos } from "./sincronizacion.mjs";
@@ -68,6 +70,9 @@ const TIPOS = {
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".txt": "text/plain; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".tex": "text/plain; charset=utf-8",
@@ -140,6 +145,7 @@ function servirEstatico(res, nombre) {
   res.writeHead(200, {
     "content-type": TIPOS[path.extname(archivo).toLowerCase()] || "application/octet-stream",
     "content-length": cuerpo.length,
+    ...(nombre.startsWith("/biblioteca/datos/") ? { "cache-control": "no-store" } : {}),
   });
   res.end(cuerpo);
 }
@@ -155,6 +161,27 @@ function servirEstatico(res, nombre) {
 async function material(usuario) {
   const estado = await llamar(usuario, "canvas_vault_status");
 
+  /*
+   * El semestre de un curso sale de la carpeta que lo contiene, que el MCP
+   * nombra «Primer semestre 2026» o «Segundo semestre 2026».
+   *
+   * Antes esto era `semestral: carpeta.split("/").length > 2`, o sea «está
+   * dentro de una carpeta de semestre», y la pantalla lo rotulaba «SEMESTRE
+   * ACTUAL». Son dos cosas distintas: con eso, los ramos de 2023, 2024 y 2025
+   * también decían «actual», así que la etiqueta no distinguía nada.
+   */
+  const semestreDe = carpeta => {
+    const partes = carpeta.split("/");
+    return partes.length > 2 ? partes[partes.length - 2] : null;
+  };
+
+  /** Un número comparable, para saber cuál es el más nuevo sin mirar el reloj. */
+  const ordenDelSemestre = semestre => {
+    const año = Number.parseInt(/(\d{4})/.exec(semestre || "")?.[1] ?? "", 10);
+    if (!Number.isFinite(año)) return -1;
+    return año * 10 + (/segundo/i.test(semestre) ? 2 : 1);
+  };
+
   const cursos = (estado.carpetas_de_curso || []).map(carpeta => {
     const nombre = path.basename(carpeta);
     const partes = nombre.split("-");
@@ -163,9 +190,20 @@ async function material(usuario) {
       carpeta,
       course_id: Number.isFinite(id) ? id : null,
       titulo: (Number.isFinite(id) ? partes.slice(1).join("-") : nombre).replace(/-/g, " ").trim(),
-      semestral: carpeta.split("/").length > 2,
+      semestre: semestreDe(carpeta),
     };
   });
+
+  /*
+   * Cuál es «el actual» se decide con los datos, no con el calendario: es el
+   * semestre más nuevo que hay en el vault. Derivarlo del reloj obligaría a
+   * codificar cuándo parte cada semestre en la UTEM, que cambia, y a equivocarse
+   * en silencio todos los años.
+   */
+  const masNuevo = Math.max(-1, ...cursos.map(c => ordenDelSemestre(c.semestre)));
+  for (const curso of cursos) {
+    curso.actual = masNuevo > 0 && ordenDelSemestre(curso.semestre) === masNuevo;
+  }
 
   const respuesta = {
     usuario: publico(usuario),
@@ -512,10 +550,11 @@ const PRIVADAS = {
   /**
    * Preguntar sobre un ramo.
    *
-   * El material lo elige el codigo con canvas_study_sources y el modelo solo
-   * redacta a partir de eso; el por que esta escrito en la cabecera de
-   * agente.mjs. Aqui no se decide nada: se pasa la consulta y se devuelve la
-   * respuesta con sus citas.
+   * El codigo hace la primera busqueda y despues el modelo decide si le falta
+   * material y va por mas, siempre dentro del vault de este ramo; el por que y
+   * los limites estan escritos en la cabecera de agente.mjs. Aqui no se decide
+   * nada: se pasa la consulta y se devuelve la respuesta con sus citas y con el
+   * rastro de lo que busco.
    */
   "POST /api/chat": async (cuerpo, _url, usuario) => {
     registrar(usuario.id, EVENTOS.CHAT);
@@ -584,9 +623,25 @@ const PRIVADAS = {
    * entro, cuando y cuantas veces. Un estudiante ve su propia encuesta en
    * GET /api/encuesta y nada mas.
    */
+  /**
+   * El cuadro de adopcion.
+   *
+   * Se agrega en Postgres y se cae al calculo en memoria si la base no
+   * contesta. Las dos salidas son identicas —lo comprueba `npm run paridad`
+   * campo por campo, sobre los datos reales y sobre una carga sintetica— asi
+   * que el usuario no distingue por cual de los dos caminos vino.
+   *
+   * El camino viejo se queda en el codigo a proposito, y no es cinturon y
+   * tirantes: es lo que hace que la plataforma siga midiendo si la base esta
+   * caida, igual que `registrar()` sigue escribiendo el JSONL pase lo que pase.
+   */
   "GET /api/metricas": async (_cuerpo, _url, usuario) => {
     soloAdmin(usuario);
-    return resumen(await listarUsuarios());
+    const usuarios = await listarUsuarios();
+    const ahora = Date.now();
+    const enSql = await resumenDeAdopcion(usuarios, ahora);
+    if (enSql) return { generado: new Date(ahora).toISOString(), ...enSql };
+    return resumen(usuarios, ahora);
   },
 
   "POST /api/llamar": async (cuerpo, _url, usuario) => {
@@ -667,17 +722,60 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
-// Se carga la configuracion antes de escuchar: si usuarios.json esta mal, es
-// mejor saberlo ahora que en la primera peticion.
+/**
+ * Espera a que el servicio de datos este listo, si lo hay.
+ *
+ * Esto existe por una razon concreta. La configuracion se carga ANTES de
+ * escuchar —si usuarios.json esta mal, es mejor saberlo ahora que en la primera
+ * peticion— y ese camino termina en `process.exit(1)`. Mientras el unico modo de
+ * fallar era «el archivo esta mal», eso era correcto: un archivo roto no se
+ * arregla esperando. Con una base de datos de por medio aparece un fallo nuevo y
+ * distinto: «Postgres todavia no acepta conexiones», que SI se arregla
+ * esperando. Sin esto, `restart: unless-stopped` convertiria un arranque lento
+ * en un bucle de reinicio.
+ *
+ * No es bloqueante de verdad: si la base nunca llega, se arranca igual con los
+ * usuarios del archivo y se dice en el log. Lo que no se hace es salir con
+ * error por algo que no lo es.
+ */
+async function esperarLaBase(intentos = 10, esperaMs = 1500) {
+  if (!hayBase()) return null;
+  for (let intento = 1; intento <= intentos; intento += 1) {
+    const estado = await salud();
+    if (estado?.ok) return estado;
+    if (intento === intentos) {
+      console.error(
+        `La base no respondio tras ${intentos} intentos. Se arranca con los usuarios ` +
+        "del archivo; el cuadro de adopcion se calcula en memoria.\n" +
+        "  Para revisarla:  docker compose ps datos postgres",
+      );
+      return null;
+    }
+    console.log(`esperando la base (${intento}/${intentos})`);
+    await new Promise(listo => setTimeout(listo, esperaMs));
+  }
+  return null;
+}
+
 try {
-  const { ruta, porId } = await cargarUsuarios();
+  const base = await esperarLaBase();
+  if (base) console.log(`Base de datos lista, esquema v${base.migracion}`);
+
+  const { ruta, porId, origen } = await cargarUsuarios();
+  // Antes de escuchar, no en segundo plano: una peticion que llegara con el
+  // mapa a medias echaria a alguien que si tenia sesion abierta.
+  const sesionesTraidas = base ? await cargarSesionesDeLaBase() : 0;
+
   servidor.listen(PUERTO, HOST, () => {
     console.log(`Plataforma de estudio en http://${HOST}:${PUERTO}`);
     console.log(
       porId.size === 0
         ? "Sin usuarios todavia: la primera pantalla crea el administrador."
-        : `Usuarios (${porId.size}) leidos de ${ruta}`,
+        // De donde salieron DE VERDAD, no de donde podrian haber salido: este
+        // mensaje es lo que delata que falta correr `npm run migrar-usuarios`.
+        : `Usuarios (${porId.size}) leidos de ${origen === "base" ? "la base de datos" : `${ruta} — ${origen}`}`,
     );
+    if (sesionesTraidas) console.log(`Sesiones recuperadas de la base: ${sesionesTraidas}`);
     console.log(`Raiz del proyecto: ${RAIZ}`);
   });
 } catch (error) {

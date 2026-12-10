@@ -1,0 +1,39 @@
+﻿\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs,tabularx}
+\usepackage[hidelinks]{hyperref}
+\title{Informe final de la Plataforma de Estudio}
+\author{Francisco Alejandro Pinto Abraham\\INFB6074 · Infraestructura para Ciencia de Datos · UTEM}
+\date{Segundo semestre de 2026}
+\begin{document}
+\maketitle
+
+\section{Problema y solución}
+El material de una asignatura queda repartido entre archivos, tareas y anuncios de Canvas. El proyecto lo sincroniza en un espacio por usuario y lo usa para responder preguntas y generar guías con citas. La plataforma se ejecuta como servicios Docker y las guías se generan en LaTeX y se compilan con \texttt{pdflatex}.
+
+\section{Contenidos de la programación aplicados}
+\begin{tabularx}{\textwidth}{@{}p{.33\textwidth}X@{}}
+\toprule
+Contenido del ramo & Aplicación en el proyecto \\
+\midrule
+Fundamentos de diseño, tecnología y arquitectura computacional & Separación entre servidor web, servicio de datos, almacenamiento y servidor de inferencia. Las redes de Docker Compose definen cómo se comunican los servicios. Los volúmenes conservan datos al recrear contenedores. \\
+Arquitectura e infraestructura para Big Data y Data Science & El lote transforma adjuntos en Parquet particionado por ramo y mes. Un índice de texto conserva la procedencia de los pasajes. Se compara su latencia con un barrido lineal y con el buscador del MCP. \\
+Plataformas y ecosistemas para Data Science & PostgreSQL sostiene usuarios, sesiones y el índice de la biblioteca. La inferencia funciona como servicio con Ollama o un servidor compatible por Tailscale. Node invoca el MCP de Canvas y LaTeX produce el PDF. \\
+\bottomrule
+\end{tabularx}
+
+\clearpage
+\section{Metodología y resultados}
+El corpus de Grafos contiene 138 adjuntos descargados. Se mantuvieron los 120 identificadores citables al pasar a Parquet, para una cobertura de 86,96\,\%. El lote produjo 5.456 pasajes, de los cuales 5.424 tienen página o lámina. La extracción, exportación e indexación tardaron 11,412 segundos y una segunda construcción produjo el mismo hash del contenido lógico.
+
+Se repitieron diez veces cinco consultas del ramo. El p95 fue 1,905 ms para FTS5, 9,776 ms para el barrido en memoria y 485,025 ms para el MCP local. Las interfaces entregan resultados distintos: el índice devuelve pasajes de adjuntos y el MCP también procesa notas. El índice quedó bajo la meta de 300 ms. La cobertura conservó la línea base y quedó por debajo de la meta del 90\,\%.
+
+\section{Trazabilidad y límites}
+Cada pasaje indexado conserva la referencia a Canvas, el archivo, su huella, la corrida y la ubicación disponible. Las guías muestran la corrida cuando el adjunto tiene registro y conservan las citas escogidas por la plataforma. En documentos con varios pasajes, el PDF indica la cantidad de ubicaciones disponibles y el resultado de la generación devuelve su lista. La medición abarca un ramo y no verifica el rendimiento concurrente ni la correspondencia exacta entre cada afirmación y una página. El despliegue usa Becrux como servidor de inferencia. Si no está disponible, la guía puede salir con extractos literales.
+
+\section{Referencias y reproducción}
+Programa de Infraestructura para Ciencia de Datos, UTEM. Pauta de Prueba N.º 1 de INFB6074, segundo semestre de 2026. La documentación de la fase 3, los comandos y el código están en \href{https://github.com/k0ngan/infra_mcp}{el repositorio del proyecto}.
+\end{document}

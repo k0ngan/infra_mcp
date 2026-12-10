@@ -33,7 +33,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { MODELO, PERFIL, armarBloques, limpiarTema, redactarProsa, sinRazonamiento } from "./agente.mjs";
+import {
+  MODELO,
+  PERFIL,
+  armarBloques,
+  limpiarTema,
+  redactarProsa,
+  sinRazonamiento,
+  soloCitasReales,
+} from "./agente.mjs";
 import { llamar } from "./canvas.mjs";
 import { compilar, documentoDeGuia } from "./latex.mjs";
 import { carpetaDelRamo } from "./vault.mjs";
@@ -115,11 +123,19 @@ export function tituloDeFuente(fuente) {
 
 /* ───────── El esqueleto ───────── */
 
-/* Lo que ve el modelo por seccion. Deliberadamente poco: ver agente.mjs. */
-function material(fuentes) {
+/*
+ * Lo que ve el modelo por seccion. Deliberadamente poco: ver agente.mjs.
+ *
+ * Los terminos del tema se pasan porque el recorte por fuente los necesita: sin
+ * ellos, de un documento largo se conservan los primeros 1200 caracteres y el
+ * pasaje que habla del tema se puede ir en el recorte. Esta contado con el caso
+ * real en `recortarAlTope`.
+ */
+function material(fuentes, terminos = []) {
   return armarBloques(fuentes, {
     presupuesto: PERFIL.presupuestoSeccion,
     tope: PERFIL.topeFuenteSeccion,
+    terminos,
   }).join("\n\n");
 }
 
@@ -142,7 +158,7 @@ const largoDe = fuente => (fuente.pasajes || []).join("\n").trim().length;
  * Las fuentes sin pasajes se descartan antes de todo: un adjunto sin texto
  * extraido existe, pero no aporta ni una palabra.
  */
-export function armarEsqueleto(fuentes, { maximo = MAXIMO_SECCIONES } = {}) {
+export function armarEsqueleto(fuentes, { maximo = MAXIMO_SECCIONES, terminos = [] } = {}) {
   const utiles = (fuentes || []).filter(f => largoDe(f) > 0);
   if (!utiles.length) return [];
 
@@ -153,7 +169,7 @@ export function armarEsqueleto(fuentes, { maximo = MAXIMO_SECCIONES } = {}) {
     secciones.push({
       encabezado: "Lo que dijo el profesor: fechas y alcance",
       fuentes: avisos.map(f => f.cita),
-      material: material(avisos),
+      material: material(avisos, terminos),
     });
   }
 
@@ -162,7 +178,7 @@ export function armarEsqueleto(fuentes, { maximo = MAXIMO_SECCIONES } = {}) {
     secciones.push({
       encabezado: "Como viene organizada la materia",
       fuentes: modulos.map(f => f.cita),
-      material: material(modulos),
+      material: material(modulos, terminos),
     });
   }
 
@@ -193,7 +209,7 @@ export function armarEsqueleto(fuentes, { maximo = MAXIMO_SECCIONES } = {}) {
         ? tituloDeFuente(acumuladas[0])
         : `${tituloDeFuente(acumuladas[0])} y otros apuntes`,
       fuentes: acumuladas.map(f => f.cita),
-      material: material(acumuladas),
+      material: material(acumuladas, terminos),
     });
     acumuladas = [];
   };
@@ -250,7 +266,10 @@ export const SISTEMA_GUIA = [
   "NO escribes una linea 'Fuentes:': las citas las pone la plataforma.",
   "NO usas markdown: nada de #, ##, ** ni bloques de codigo.",
   "Escribes 2 a 5 parrafos cortos, o una lista con viñetas que empiezan con '- '.",
-  "Si el material no alcanza para la seccion, lo dices en una frase y paras.",
+  "Conserva literalmente los valores, unidades, fechas, nombres y condiciones importantes. Si dos fuentes discrepan, atribuye cada version a su fuente.",
+  "No agregues ejemplos, ejercicios, pasos ni conclusiones que los pasajes no respalden.",
+  "Cita cada afirmacion importante con la clave exacta del bloque que la respalda, entre parentesis.",
+  "Si los pasajes no permiten redactar una seccion fiel, devuelve solo MATERIAL_INSUFICIENTE.",
   "Español de Chile, directo y sin rodeos.",
 ].join(" ");
 
@@ -328,14 +347,22 @@ export function limpiarProsa(texto, citasPermitidas = [], encabezado = "") {
     // la vineta impresa dentro del texto.
     .replace(/^[ \t]*[*•·][ \t]+/gm, "- ")
     .replace(/\*\*/g, "")
-    .replace(/\(([a-z]+:[0-9]+)\)/gi, (todo, cita) => (permitidas.has(cita) ? todo : ""))
-    // Quitar una cita deja un hueco antes del punto: "pero no ." se lee peor
-    // que la cita que acabamos de sacar.
     .replace(/[ \t]+([.,;:])/g, "$1")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+
+  /*
+   * El filtro de citas inventadas vive en agente.mjs y aca se usa el mismo.
+   *
+   * Estaba escrito dos veces, y las dos miraban un parentesis con UNA clave
+   * adentro. El caso que se les escapaba aparecio probando el ayudante contra el
+   * vault real: el modelo junta varias claves en un solo parentesis, y ahi el
+   * filtro no hacia nada. Arreglarlo en un solo lugar es la unica forma de que
+   * no vuelva a quedar a medias.
+   */
+  limpio = soloCitasReales(limpio, [...permitidas]).trim();
 
   return limpio.length >= MINIMO_PROSA ? limpio : "";
 }
@@ -348,6 +375,19 @@ function extractoLiteral(seccion) {
     .replace(/^\[[^\]]+\]\n/gm, "")
     .trim();
   return `Extracto literal de tu material:\n\n${texto}`;
+}
+
+function procedenciaDeAdjuntos(carpeta, citas) {
+  try {
+    const registro = JSON.parse(fs.readFileSync(path.join(carpeta, ".fase3-procedencia.json"), "utf8"));
+    return Object.fromEntries(citas.flatMap(cita => {
+      const fuente = registro.fuentes?.[cita.cita];
+      return fuente ? [[cita.cita, { ...fuente, corrida: registro.corrida }]] : [];
+    }));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
 }
 
 /**
@@ -400,8 +440,13 @@ export async function redactarSecciones(esqueleto, {
             sistema: SISTEMA_GUIA,
             instruccion: `Escribe la seccion "${seccion.encabezado}" de una guia sobre "${tema}".`,
             material: seccion.material,
+            temperatura: 0,
           });
-          cuerpo = limpiarProsa(prosa, seccion.fuentes, seccion.encabezado);
+          const referencias = prosa.match(/\b(?:archivo|pagina|anuncio|tarea|modulo|discusion):\d+\b/gi) || [];
+          const fueraDeSeccion = referencias.some(cita => !seccion.fuentes.includes(cita));
+          if (!fueraDeSeccion && !/\bMATERIAL_INSUFICIENTE\b/i.test(prosa)) {
+            cuerpo = limpiarProsa(prosa, seccion.fuentes, seccion.encabezado);
+          }
           if (cuerpo) origen = "modelo";
         } catch (error) {
           // Ollama caido a mitad no bota el trabajo: lo que ya se redacto se
@@ -562,7 +607,8 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     );
   }
 
-  const esqueleto = armarEsqueleto(fuentes, { maximo });
+  const terminosDelTema = limpiarTema(tema).split(/\s+/).filter(t => t.length >= 3);
+  const esqueleto = armarEsqueleto(fuentes, { maximo, terminos: terminosDelTema });
 
   if (!esqueleto.length) {
     // Nunca una guia vacia: se falla diciendo que paso y no se escribe nada.
@@ -575,7 +621,10 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     );
   }
 
-  const sobrantes = armarEsqueleto(fuentes, { maximo: Number.MAX_SAFE_INTEGER }).length - esqueleto.length;
+  const sobrantes = armarEsqueleto(fuentes, {
+    maximo: Number.MAX_SAFE_INTEGER,
+    terminos: terminosDelTema,
+  }).length - esqueleto.length;
   if (sobrantes > 0) {
     avisosDeLaGuia.push(`${sobrantes} ${sobrantes === 1 ? "seccion quedo" : "secciones quedaron"} fuera por el tope de ${maximo}.`);
   }
@@ -620,6 +669,10 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
 
   const base = path.basename(escrita.guia, ".md");
   const { absoluta } = await carpetaDelRamo(usuario, courseId);
+  const citasDelPdf = fuentes
+    .filter(f => secciones.some(s => s.fuentes.includes(f.cita)))
+    .map(f => ({ cita: f.cita, titulo: tituloDeFuente(f), tipo: f.tipo }));
+  const procedencia = procedenciaDeAdjuntos(absoluta, citasDelPdf);
 
   // El PDF se arma con las secciones en memoria y NUNCA releyendo el .md: si la
   // nota ya existia con el cuerpo preservado, ese .md no tiene lo nuevo.
@@ -635,9 +688,14 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     // De la lista juntada, no de la ultima busqueda: `paquete` es solo el ultimo
     // paquete que devolvio el MCP y no trae las fuentes de las busquedas
     // anteriores.
-    citas: fuentes
-      .filter(f => secciones.some(s => s.fuentes.includes(f.cita)))
-      .map(f => ({ cita: f.cita, titulo: tituloDeFuente(f), tipo: f.tipo })),
+    citas: citasDelPdf.map(cita => {
+      const registro = procedencia[cita.cita];
+      if (!registro) return cita;
+      const lugares = registro.lugares.length === 1
+        ? registro.lugares[0]
+        : `${registro.lugares.length} ubicaciones en el registro de extracción`;
+      return { ...cita, titulo: `${cita.titulo} (${lugares}, corrida ${registro.corrida.slice(0, 12)})` };
+    }),
     modelo: sinModelo ? null : MODELO,
     avisos: [...resumirExcluidas(paquete?.excluidas).map(t => `${t}.`), ...avisosDeLaGuia],
   });
@@ -684,6 +742,7 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
       origen: s.origen,
     })),
     citas: escrita.citas || [],
+    procedencia,
     excluidas: paquete?.excluidas || [],
     avisos: avisosDeLaGuia,
     latex,

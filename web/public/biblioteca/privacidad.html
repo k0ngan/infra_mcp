@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de privacidad · Biblioteca UTEM</title>
+  <link rel="icon" type="image/png" href="/biblioteca/logo-utem.png">
+  <link rel="stylesheet" href="/biblioteca/biblioteca.css">
+  <script src="/biblioteca/privacidad.js" defer></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="ancho firma">
+      <a class="identidad" href="/biblioteca/">
+        <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="" width="52" height="52">
+        <span>Biblioteca UTEM <small>Proyecto estudiantil independiente</small></span>
+      </a>
+    </div>
+  </header>
+  <main class="ancho privacidad">
+    <h1>Política de privacidad</h1>
+    <p>Versión del 24 de noviembre de 2026.</p>
+    <p>Biblioteca UTEM es un proyecto independiente hecho por un estudiante para estudiantes, sin afiliación institucional con la Universidad Tecnológica Metropolitana (UTEM). La administración del proyecto opera este sitio para facilitar la consulta pública de material académico. La cuenta se usa para aportar materiales.</p>
+    <h2>Datos de la cuenta y del aporte</h2>
+    <ul>
+      <li>Guardamos tu correo institucional, un identificador interno, la fecha de registro y las versiones de la política y de los términos. La clave se guarda como un hash con sal individual.</li>
+      <li>Al conectar Canvas, verificamos que el correo de tu perfil coincida con el de la cuenta. Usamos la cookie en memoria para leer Canvas durante el aporte y la descartamos al terminar, al desconectar o al vencer su plazo de uso.</li>
+      <li>Registramos la fecha de verificación de Canvas y, al confirmar un aporte, la fecha de autorización, la versión de los términos y la cantidad de ramos seleccionados.</li>
+      <li>Usamos una cookie de sesión de la biblioteca para mantener tu acceso. El enlace público pasa por Cloudflare, que intermedia la conexión HTTPS. El servidor usa la dirección de conexión de forma temporal para limitar intentos repetidos.</li>
+    </ul>
+    <h2 id="terminos-aporte">Términos y condiciones para aportar</h2>
+    <p>El catálogo publica recursos académicos, con sus títulos, asignaturas y semestres, para que cualquier persona pueda consultarlos. Antes de aportar declara que tienes permiso para distribuir el material. Comparte solo recursos que puedas acceder legítimamente y evita incluir calificaciones, listas de estudiantes, entregas personales, credenciales o datos de terceros.</p>
+    <p>Los datos de tu cuenta y las solicitudes de privacidad quedan restringidos a la administración. El uso posterior del material está sujeto a los derechos y licencias correspondientes. <a href="https://www.bcn.cl/leychile/navegar?idNorma=28933">Ley 17.336 sobre Propiedad Intelectual</a></p>
+    <h2>Conservación y solicitudes</h2>
+    <p>La cuenta y los registros del aporte se conservan para operar el acceso y revisar solicitudes sobre el material publicado. La sesión de la biblioteca dura hasta ocho horas. La conexión a Canvas tiene una ventana de hasta 45 minutos.</p>
+    <p>Puedes pedir acceso, corrección o eliminación de tus datos y solicitar el retiro de un material. El formulario entrega un folio para seguimiento. Incluye el título o enlace si solicitas un retiro y proporciona un correo donde podamos responder. Al enviarla, la solicitud queda guardada y se avisa por correo a la administración, que la revisa y puede pedir información para verificar tu identidad. <a href="https://www.bcn.cl/leychile/navegar?idNorma=141599">Ley 19.628 sobre Protección de la Vida Privada</a></p>
+    <form id="solicitud-privacidad">
+      <label for="priv-correo">Correo de contacto</label>
+      <input id="priv-correo" type="email" required maxlength="180" autocomplete="email">
+      <label for="priv-tipo">Tipo de solicitud</label>
+      <select id="priv-tipo" required>
+        <option value="">Elige una opción</option>
+        <option value="acceso">Acceder a mis datos</option>
+        <option value="correccion">Corregir mis datos</option>
+        <option value="eliminacion">Eliminar mis datos</option>
+        <option value="retiro">Retirar material del catálogo</option>
+        <option value="otro">Otra consulta de privacidad</option>
+      </select>
+      <label for="priv-detalle">Detalle</label>
+      <textarea id="priv-detalle" required minlength="10" maxlength="2000" rows="5" aria-describedby="priv-ayuda"></textarea>
+      <p id="priv-ayuda" class="ayuda-aporte">Evita incluir contraseñas, cookies, números de identificación o datos sensibles.</p>
+      <button type="submit">Enviar solicitud</button>
+    </form>
+    <p id="estado-privacidad" role="status"></p>
+  </main>
+</body>
+</html>

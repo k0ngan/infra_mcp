@@ -8,12 +8,26 @@
 # Canvas viven en el disco del anfitrion, montados aca abajo. Lo unico que se va
 # es el contenedor.
 #
-# El modelo se queda afuera, en el Ollama del anfitrion, y el contenedor le habla
-# por host.docker.internal: meterlo adentro serian gigas de pesos que ya estan en
-# el disco y, de paso, le quitaria la GPU.
+# El modelo ahora corre ACA ADENTRO, en el servicio `ollama`. Antes se quedaba en
+# el Ollama del anfitrion y el contenedor le hablaba por host.docker.internal, por
+# dos razones que ya no se sostienen:
+#
+#   - "serian gigas de pesos que ya estan en el disco". Los pesos no se copian: la
+#     carpeta ~/.ollama del anfitrion se MONTA en el contenedor, asi que los 39 GB
+#     bajados siguen siendo los mismos 39 GB y la imagen no engorda.
+#   - "le quitaria la GPU". El runtime `nvidia` ya esta registrado en este Docker y
+#     las librerias de CUDA estan dentro de WSL, asi que `gpus: all` le pasa la
+#     RTX 3070 al contenedor. Medido: `nvidia-smi` adentro lista la tarjeta.
+#
+# Lo que se gana es que `docker compose up` levanta la plataforma COMPLETA. Antes,
+# si nadie habia arrancado Ollama en Windows, la pantalla cargaba pero el chat y
+# las guias fallaban, y el motivo no se veia en ninguna parte.
 services:
   web:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        canvas: "${PLATAFORMA_MCP_CONTEXT:-https://github.com/k0ngan/mcp_canvas.git#5a87af85f45f0f70d9cae1be6f63b06073278dcc}"
     container_name: plataforma-estudio
     ports:
       # Solo a 127.0.0.1: esto guarda sesiones de Canvas de personas reales y no
@@ -28,15 +42,30 @@ services:
       PLATAFORMA_SESIONES: "/app/secretos/sesiones.json"
       PLATAFORMA_METRICAS: "/app/metricas"
       PLATAFORMA_ENTREGAS: "/app/entregas"
-      OLLAMA_URL: "http://host.docker.internal:11434"
+      # Por nombre de servicio, no por host.docker.internal: el modelo es un
+      # contenedor mas y lo resuelve el DNS de la red `modelo-red`.
+      OLLAMA_URL: "${OLLAMA_URL:-http://ollama:11434}"
+      PLATAFORMA_MODELO_URL: "${PLATAFORMA_MODELO_URL:-}"
+      PLATAFORMA_MODELO_REMOTO: "${PLATAFORMA_MODELO_REMOTO:-}"
       # El perfil de cada modelo esta en web/src/agente.mjs; los nombres y sus
       # pesos, en .env.example.
       PLATAFORMA_MODELO: "${PLATAFORMA_MODELO:-gemma4:e4b}"
-      PLATAFORMA_TOOLS: "${PLATAFORMA_TOOLS:-0}"
+      # El bucle del ayudante: el modelo decide si le falta material y vuelve a
+      # buscar en el vault. Venia en 0 de cuando la variable PRENDIA un canal
+      # experimental; ahora 0 lo APAGA y deja el camino de una sola busqueda, asi
+      # que dejarlo en 0 habria desplegado el codigo nuevo con el comportamiento
+      # viejo. Se apaga poniendo PLATAFORMA_TOOLS=0 en el .env del anfitrion.
+      PLATAFORMA_TOOLS: "${PLATAFORMA_TOOLS:-1}"
       # La pimienta del hash. Si la declaras, declarala siempre: cambiarla
       # invalida las contraseñas que ya existen.
       PLATAFORMA_SECRETO: "${PLATAFORMA_SECRETO:-}"
       PLATAFORMA_REGISTRO: "${PLATAFORMA_REGISTRO:-abierto}"
+      # El servicio de datos. Declarar esta variable es lo que PRENDE el camino
+      # de Postgres; sin ella, web/src/datos.mjs devuelve null antes de tocar la
+      # red y la plataforma usa el camino de archivo. Ese interruptor es lo que
+      # mantiene las 191 pruebas corriendo sin red.
+      PLATAFORMA_DATOS_URL: "http://datos:8093"
+      PLATAFORMA_DATOS_TOKEN_ARCHIVO: /run/secrets/datos-token
     volumes:
       # El material sincronizado y las guias que arma la plataforma.
       - ./vaults:/app/vaults
@@ -53,7 +82,343 @@ services:
       # levantar: si no, Docker crea una CARPETA con ese nombre y el servidor no
       # arranca. `npm run preparar` lo deja listo.
       - ./usuarios.json:/app/usuarios.json
-    extra_hosts:
-      # En Linux no viene de fabrica; en Docker Desktop sobra pero no estorba.
-      - "host.docker.internal:host-gateway"
+      - catalogo-biblioteca:/app/web/public/biblioteca/datos:ro
+      # El token del servicio de datos, el mismo archivo que lee `datos`.
+      - ./secretos/datos-token:/run/secrets/datos-token:ro
+    networks:
+      # `default` se nombra a mano porque declarar `networks` desata la implicita,
+      # y esta la necesita: por ahi sale a Canvas.
+      - default
+      # Y por aca le habla al modelo.
+      - modelo-red
+      # Y por aca a la base, a traves del servicio de datos.
+      - datos-red
+      # Solo para `npm run paridad-busqueda`, que compara el buscador viejo con
+      # el nuevo y necesita alcanzar a los dos. La plataforma no consume el 8092:
+      # la biblioteca la sirve nginx.
+      - biblioteca-aportes-red
+    # Sin `condition: service_healthy` en ninguno, a proposito. La plataforma
+    # aguanta que el modelo no este —la pantalla de material se lee del disco y
+    # sigue sirviendo— y tambien que la base no este, porque datos.mjs devuelve
+    # null y se usa el camino de archivo. Esperar los healthchecks solo haria mas
+    # lento cada `up` sin evitar ningun error.
+    #
+    # Esto CAMBIA en la fase que mueve los usuarios: ahi el arranque si va a
+    # depender de la base y hara falta `condition: service_healthy`.
+    depends_on:
+      - ollama
+      - datos
     restart: unless-stopped
+
+  # La base. Una sola, para todo: usuarios, sesiones, la medicion de adopcion, las
+  # encuestas y —cuando llegue su turno— el indice de busqueda de la biblioteca.
+  # Hasta ahora esto eran archivos planos mas tres SQLite distintas.
+  postgres:
+    # 16 y no 17 ni 18 porque esta imagen ya esta en el disco de esta maquina:
+    # cero descarga. Lo que hace falta aca —tsvector, unaccent, pg_trgm, JSONB,
+    # indices parciales— esta en 16 desde hace versiones.
+    image: postgres:16
+    # Sin `ports`. No se publica ni a 127.0.0.1: aqui van hashes de contrasena y
+    # la medicion de companeros de curso. Para mirarla:
+    #   docker compose exec postgres psql -U plataforma -d plataforma
+    networks: [datos-red]
+    environment:
+      POSTGRES_DB: plataforma
+      POSTGRES_USER: plataforma
+      # Por ARCHIVO y no por variable: una variable con la clave adentro queda a
+      # la vista en `docker inspect` y en `docker compose config`. El archivo lo
+      # genera `npm run preparar` al azar y vive en secretos/, que no se versiona.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+      # Orden por bytes, que es lo mas parecido al BINARY por defecto de SQLite.
+      # Es un argumento de paridad al migrar el indice, no de estetica.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      TZ: "America/Santiago"
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - max_connections=20
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+      - ./secretos/postgres.pass:/run/secrets/postgres:ro
+      # Solo las extensiones. Esta carpeta corre UNA vez, cuando el volumen nace
+      # vacio, asi que el esquema no puede vivir aqui: el segundo cambio pasaria
+      # en silencio. El esquema son migraciones numeradas en datos/esquema/.
+      - ./datos/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plataforma -d plataforma"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
+
+  # El unico servicio que habla SQL. Existe para que Node no tenga que hacerlo y
+  # conserve su promesa de una sola dependencia de npm; el por que largo esta en
+  # datos/Dockerfile.
+  datos:
+    build: ./datos
+    # python -B igual que biblioteca-busqueda: sin __pycache__, que es lo que
+    # permite el read_only de abajo.
+    command: ["python", "-B", "/datos/servidor.py"]
+    networks: [datos-red]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATOS_DSN: "host=postgres dbname=plataforma user=plataforma"
+      DATOS_CLAVE_ARCHIVO: /run/secrets/postgres
+      DATOS_TOKEN_ARCHIVO: /run/secrets/datos-token
+    volumes:
+      - ./datos:/datos:ro
+      - ./secretos/postgres.pass:/run/secrets/postgres:ro
+      - ./secretos/datos-token:/run/secrets/datos-token:ro
+      # De SOLO LECTURA, y eso es la mitad del diseno: el registro de eventos lo
+      # sigue escribiendo la plataforma con node:fs, de forma sincrona y sin
+      # poder fallar. Esto solo lo lee para llevarlo a la base. Si Postgres se
+      # cae, la medicion se sigue registrando igual.
+      - ./metricas:/metricas:ro
+      # Los ayudantes del indice —FACETS, STOP, normalize— se importan de aqui en
+      # vez de copiarse. Toda esa cadena de imports es biblioteca estandar.
+      - ./biblioteca:/biblioteca:ro
+      # El catalogo PUBLICO, el que ya paso el filtro de privacidad. Esto es lo
+      # que permite que biblioteca-archivo conserve su `network_mode: none`: el
+      # contenedor que toca el archivo privado sigue sin red, y el que tiene red
+      # solo ve lo que ya era publico.
+      - catalogo-biblioteca:/publico:ro
+    read_only: true
+    cap_drop: ["ALL"]
+    init: true
+    healthcheck:
+      # Comprueba la conexion a Postgres, no solo que el puerto escuche: /salud
+      # hace un SELECT 1 y devuelve la version de esquema aplicada.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8093/salud',timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # El modelo. Lo que lo hace viable es que los pesos se montan y la GPU se pasa;
+  # ver la explicacion larga en la cabecera de este archivo.
+  ollama:
+    # Fijada, no `latest`. Los perfiles de web/src/agente.mjs estan medidos contra
+    # una version concreta —el `think: false` obligatorio y el 400 "does not
+    # support thinking" son comportamiento de ESTA— y este repo presume de
+    # ambiente reproducible. Subirla es cambiar esta linea y volver a correr
+    # `npm run banco`.
+    image: ollama/ollama:0.40.18
+    networks: [modelo-red]
+    environment:
+      # Cuanto se queda el modelo cargado en la VRAM entre llamadas. La plataforma
+      # ya lo manda en cada peticion (agente.mjs:310 y :937) y ese valor gana; esto
+      # es el default del servidor, para quien le hable a la API por fuera. Sale de
+      # la MISMA variable para que no haya dos numeros que puedan discrepar.
+      OLLAMA_KEEP_ALIVE: "${PLATAFORMA_MODELO_KEEP_ALIVE:-15m}"
+    volumes:
+      # Los 39 GB de pesos del anfitrion, montados. No se copia nada: si aqui se
+      # hiciera un volumen nombrado, habria que volver a bajar cada modelo.
+      # Lectura y escritura porque `ollama pull` tiene que seguir sirviendo, y
+      # porque Ollama escribe su id_ed25519 en esta carpeta al arrancar.
+      #
+      # El costo medido de montar en vez de copiar: la carga en frio de
+      # gemma4:e4b (6,6 GB) tarda ~159 s, unos 41 MB/s, porque el bind-mount de
+      # Windows pasa por virtiofs. En caliente responde en 613 ms, igual que
+      # antes. Con keep_alive de 15 min eso se paga una vez por rato de uso, y
+      # una guia son varias llamadas seguidas, asi que se amortiza. Si algun dia
+      # molesta, la salida es un volumen nombrado con SOLO el modelo en uso
+      # dentro: duplica 6,6 GB, no los 39.
+      - "${PLATAFORMA_OLLAMA_MODELOS:-${USERPROFILE}/.ollama}:/root/.ollama"
+    # Le pasa la RTX 3070. Compose aca es v5.7.1, asi que este atajo sirve y evita
+    # el bloque largo de deploy.resources.reservations.devices.
+    gpus: all
+    # 7g y no 2g, y esto se midio en vez de estimarse. Con el modelo entero en la
+    # GPU (`ollama ps` dice "100% GPU") el contenedor igual marca 4,76 GiB: Ollama
+    # MAPEA el GGUF en memoria, y esas paginas de cache cuentan en el cgroup
+    # aunque sean recuperables. Un tope de 2 GiB no haria "fallar rapido" un
+    # fallback a CPU: haria que el camino normal, con GPU y todo, viva reclamando
+    # cache contra un bind-mount de Windows.
+    mem_limit: 7g
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+
+  biblioteca-archivo:
+    image: utem-biblioteca-archivo:visor
+    build: ./biblioteca
+    command: ["python", "-B", "/biblioteca/archivo.py", "--academico", "--solo-docentes", "--incluir-archivo-historico", "--vault-aportes", "/aportes/Canvas", "--intervalo", "60"]
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - ./biblioteca:/biblioteca:ro
+      - archivo-biblioteca:/privado
+      - catalogo-biblioteca:/publico
+      - aportes-biblioteca:/aportes:ro
+
+  biblioteca-publica:
+    image: nginx:alpine
+    restart: unless-stopped
+    # datos-red se suma para alcanzar el buscador nuevo. Se agrega NGINX a la red
+    # interna, y no `datos` a una con salida: asi el servicio que tiene la base
+    # sigue sin internet.
+    networks: [biblioteca-red, biblioteca-aportes-red, datos-red]
+    # Ya no depende del buscador viejo: ese quedo en el profile "paridad".
+    depends_on: [biblioteca-aportes, datos]
+    ports:
+      - "127.0.0.1:8788:80"
+    volumes:
+      - ./biblioteca/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web/public/biblioteca:/usr/share/nginx/html/biblioteca:ro
+      - catalogo-biblioteca:/srv/catalogo:ro
+
+  biblioteca-aportes:
+    build:
+      context: ./biblioteca
+      dockerfile: Dockerfile.aportes
+      additional_contexts:
+        canvas: "${PLATAFORMA_MCP_CONTEXT:-https://github.com/k0ngan/mcp_canvas.git#5a87af85f45f0f70d9cae1be6f63b06073278dcc}"
+    environment:
+      CANVAS_BASE_URL: "https://utem.instructure.com"
+      BIBLIOTECA_DATOS_URL: "http://datos:8093"
+      BIBLIOTECA_DATOS_TOKEN_ARCHIVO: /run/secrets/datos-token
+      # El aviso de las solicitudes de privacidad. Si se borra esta variable, el
+      # formulario sigue funcionando y las solicitudes se siguen guardando: lo
+      # unico que se pierde es el correo. Ver biblioteca/avisos.mjs.
+      BIBLIOTECA_AVISOS_URL: "http://biblioteca-avisos:8094"
+      BIBLIOTECA_AVISOS_TOKEN_ARCHIVO: /run/secrets/avisos-token
+    # datos-red se suma a la que ya tenia. Conserva read_only y cap_drop: ALL.
+    networks: [biblioteca-aportes-red, datos-red]
+    volumes:
+      - aportes-biblioteca:/aportes
+      # Se sigue montando aunque las cuentas vivan en Postgres: es el respaldo de
+      # la migracion, y `migrar-cuentas.mjs` lee de aqui.
+      - cuentas-biblioteca:/cuentas
+      - ./secretos/datos-token:/run/secrets/datos-token:ro
+      - ./secretos/avisos-token:/run/secrets/avisos-token:ro
+    init: true
+    read_only: true
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+
+  # Manda el correo cuando entra una solicitud de privacidad. Antes la fila
+  # quedaba en `biblioteca.solicitudes` y nadie se enteraba, aunque la pantalla
+  # promete que «la administracion revisa cada solicitud» y cita la Ley 19.628.
+  #
+  # Es un servicio propio y no una funcion dentro de `datos` por la misma razon
+  # que esta escrita arriba en `biblioteca-publica`: `datos-red` es internal y
+  # ahi circulan hashes de contrasena. Este contenedor tiene la salida a
+  # Internet que el correo necesita y NO tiene base: no conoce el DSN de
+  # Postgres ni el token de `datos`. El reparto es a proposito.
+  #
+  # Reusa la imagen que ya se construye para `biblioteca-archivo`: smtplib es de
+  # la libreria estandar, asi que no hace falta construir nada nuevo.
+  biblioteca-avisos:
+    image: utem-biblioteca-archivo:visor
+    command: ["python", "-B", "/biblioteca/avisos.py"]
+    # `biblioteca-aportes-red` y nada mas: es la unica que necesita —de ahi le
+    # llega el aviso— y es la que tiene salida, que es lo que pide el SMTP.
+    networks: [biblioteca-aportes-red]
+    environment:
+      AVISOS_SMTP_USUARIO: "${PLATAFORMA_SMTP_USUARIO:-}"
+      AVISOS_DESTINO: "${PLATAFORMA_AVISOS_DESTINO:-}"
+      AVISOS_SMTP_CLAVE_ARCHIVO: /run/secrets/smtp.pass
+      AVISOS_TOKEN_ARCHIVO: /run/secrets/avisos-token
+    volumes:
+      - ./biblioteca:/biblioteca:ro
+      - ./secretos/smtp.pass:/run/secrets/smtp.pass:ro
+      - ./secretos/avisos-token:/run/secrets/avisos-token:ro
+    init: true
+    read_only: true
+    cap_drop: ["ALL"]
+    restart: unless-stopped
+
+  # El buscador viejo, sobre SQLite. Ya no lo consume nadie: nginx apunta al
+  # servicio `datos`. Se queda detras de un profile para poder comparar los dos
+  # con `npm run paridad-busqueda`, que es como se verifico la migracion, y para
+  # tener a donde volver si el de Postgres resulta peor en uso real.
+  #
+  #   docker compose --profile paridad up -d biblioteca-busqueda
+  # Reconstruye el indice FTS5 para poder comparar contra el de Postgres. El
+  # archivador normal ya no lo escribe: desde que el indice consultable vive en
+  # Postgres, construir una SQLite en cada vuelta del ciclo de 60 s era trabajo
+  # que nadie consumia. Se pide cuando se va a medir:
+  #   docker compose --profile paridad run --rm biblioteca-indice-paridad
+  # Conserva `network_mode: none` como el archivador, por el mismo motivo: toca
+  # material sin filtrar y no debe tener a donde mandarlo.
+  biblioteca-indice-paridad:
+    profiles: ["paridad"]
+    image: utem-biblioteca-archivo:visor
+    command: ["python", "-B", "/biblioteca/archivo.py", "--academico", "--solo-docentes",
+              "--incluir-archivo-historico", "--vault-aportes", "/aportes/Canvas", "--indice-sqlite"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./biblioteca:/biblioteca:ro
+      - archivo-biblioteca:/privado
+      - catalogo-biblioteca:/publico
+      - aportes-biblioteca:/aportes:ro
+
+  biblioteca-busqueda:
+    profiles: ["paridad"]
+    image: utem-biblioteca-archivo:visor
+    command: ["python", "-B", "/biblioteca/busqueda.py"]
+    networks: [biblioteca-aportes-red]
+    volumes:
+      - ./biblioteca:/biblioteca:ro
+      - catalogo-biblioteca:/publico:ro
+    restart: unless-stopped
+
+  entrada-publica:
+    image: nginx:alpine
+    profiles: ["cloudflare"]
+    networks:
+      default:
+      biblioteca-red:
+      tunel-red:
+        aliases: [web]
+    depends_on: [web, biblioteca-publica]
+    volumes:
+      - ./web/nginx-tunel.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+  biblioteca-tunel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["publico"]
+    networks: [biblioteca-red]
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://biblioteca-publica:80"]
+    depends_on:
+      - biblioteca-publica
+    restart: unless-stopped
+
+volumes:
+  archivo-biblioteca:
+  catalogo-biblioteca:
+  aportes-biblioteca:
+  cuentas-biblioteca:
+  # Los datos de la base. Volumen y no bind mount: Postgres necesita permisos y
+  # semantica de fsync que un bind mount de Windows no da bien. `down` no lo
+  # borra; `down -v` si, y por eso ese comando no se usa aqui.
+  datos-postgres:
+
+networks:
+  tunel-red:
+    external: true
+    name: proyecto-semestral_tunel-red
+  biblioteca-red:
+  biblioteca-aportes-red:
+  # Solo `web` y `ollama`. No va `internal: true`: Ollama necesita salida para que
+  # `ollama pull` siga funcionando desde dentro del contenedor.
+  modelo-red:
+  # `internal: true`: sin salida a Internet y sin puerta desde el anfitrion. Es lo
+  # que permite que un contenedor alcance la base sin ganar Internet de paso —el
+  # mismo espiritu del `network_mode: none` que usa biblioteca-archivo.
+  datos-red:
+    internal: true

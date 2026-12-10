@@ -179,7 +179,7 @@ function tarjetaDeCurso(curso) {
   // Un boton y no un div: se puede llegar con el teclado y los lectores de
   // pantalla lo anuncian como lo que es, algo que se pulsa.
   const tarjeta = document.createElement(curso.course_id ? "button" : "article");
-  tarjeta.className = curso.semestral ? "curso actual" : "curso";
+  tarjeta.className = curso.actual ? "curso actual" : "curso";
 
   const titulo = document.createElement("h4");
   titulo.textContent = curso.titulo || curso.carpeta;
@@ -190,28 +190,25 @@ function tarjetaDeCurso(curso) {
 
   tarjeta.append(titulo, meta);
 
-  // Antes esto se sabia solo por el color del borde, y entre los dos azules no
-  // todo el mundo distingue. Ahora tambien se lee.
-  if (curso.semestral) {
+  // El semestre DE VERDAD, no "semestre actual" en todas. Antes la etiqueta
+  // salia cuando el curso estaba dentro de una carpeta de semestre —cualquiera—
+  // asi que los ramos de 2023 tambien decian "actual" y la etiqueta no
+  // distinguia nada.
+  if (curso.semestre) {
     const semestre = document.createElement("span");
     semestre.className = "semestre";
-    semestre.textContent = "semestre actual";
+    semestre.textContent = curso.semestre.toLowerCase();
     tarjeta.append(semestre);
   }
 
   if (curso.course_id) {
     tarjeta.type = "button";
-    tarjeta.title = "Ver los archivos de este ramo";
-
-    const ir = document.createElement("span");
-    ir.className = "ir";
-    ir.textContent = "ver archivos →";
-    tarjeta.append(ir);
-
-    tarjeta.addEventListener("click", () => {
-      $("#archivos-ramo").value = curso.course_id;
-      irAPanel("archivos");
-    });
+    // El "ver archivos →" que decia aqui se fue. La tarjeta ENTERA es el boton:
+    // escribir encima lo que hace es repetir dos veces lo mismo, y ademas era lo
+    // que pegaba el texto contra la etiqueta de semestre.
+    tarjeta.setAttribute("aria-label", `Ver los archivos de ${curso.titulo || curso.carpeta}`);
+    tarjeta.addEventListener("click", () =>
+      verArchivos(curso.course_id, curso.titulo || curso.carpeta));
   }
   return tarjeta;
 }
@@ -229,6 +226,13 @@ async function cargarMaterial() {
     const barra = datos.vault.includes("\\") ? "\\" : "/";
     $("#ruta-vault").textContent = `${datos.vault}${barra}${datos.subdir}`;
     pintarSesionCanvas(datos.sesion.viva);
+    pintarChipDeSesion(datos.sesion.viva);
+
+    // Las tareas pendientes avisan aqui, y sin esperarlas: preguntarle a Canvas
+    // tarda, y el material ya esta en el disco. Que el aviso aparezca un segundo
+    // despues es mejor que tener la pantalla en blanco mientras tanto.
+    if (datos.sesion.viva) void avisarPendientes();
+    else $("#aviso-pendientes").hidden = true;
 
     // El material se muestra aunque la sesion este caida: esta en disco y no
     // depende de Canvas. El aviso explica que es lo que no se pudo actualizar.
@@ -248,14 +252,18 @@ async function cargarMaterial() {
       const vacio = document.createElement("p");
       vacio.className = "vacio";
       vacio.textContent = datos.sesion.viva
-        ? "Tu vault esta vacio. Usa «Sincronizar ahora» aqui arriba para traer tus ramos."
+        ? "Tu vault está vacío. Usa «Sincronizar ahora» acá arriba para traer tus ramos."
         : "Tu vault esta vacio. Primero guarda tu cookie en «Cookie de Canvas» y despues sincroniza.";
       $("#cursos").append(vacio);
       return;
     }
 
+    // Los del semestre en curso primero, y dentro de cada grupo el course_id
+    // mas alto arriba, que es el mas reciente. Antes ordenaba por `semestral`,
+    // que era verdadero para TODOS los que tuvieran carpeta de semestre y por
+    // tanto no ordenaba nada.
     const orden = [...datos.cursos_en_vault].sort(
-      (a, b) => Number(b.semestral) - Number(a.semestral) || (b.course_id || 0) - (a.course_id || 0),
+      (a, b) => Number(b.actual) - Number(a.actual) || (b.course_id || 0) - (a.course_id || 0),
     );
     $("#cursos").append(...orden.map(tarjetaDeCurso));
     llenarRamosDelChat(orden);
@@ -341,6 +349,53 @@ async function sincronizar() {
   }
 }
 
+/* ───────── El aviso de tareas, arriba de Material ─────────
+ *
+ * Las tareas pendientes eran un item de menu y ahora son un aviso. El motivo es
+ * que no son un sitio al que ir: son algo que avisa. Un item de menu ocupa el
+ * mismo espacio tengas cero tareas o siete, y lo que hace falta es justo lo
+ * contrario —que desaparezca cuando no hay nada— que es lo que un aviso si
+ * puede hacer.
+ *
+ * La pantalla de entrega NO se borro: tiene catorce pruebas y cuatro capas que
+ * impiden entregar sin confirmar, y eso no se tira para simplificar un menu. Se
+ * abre desde aqui.
+ *
+ * Nunca lanza. Esto corre al cargar Material, y que Canvas no conteste no puede
+ * dejar sin material a alguien que solo queria ver sus apuntes.
+ */
+async function avisarPendientes() {
+  const aviso = $("#aviso-pendientes");
+  try {
+    const tareas = listaDeTareas(await pedir("/api/pendientes"));
+    if (!tareas.length) {
+      aviso.hidden = true;
+      return;
+    }
+
+    $("#pendientes-cuantas").textContent = tareas.length === 1
+      ? "Tienes 1 tarea pendiente"
+      : `Tienes ${tareas.length} tareas pendientes`;
+
+    // La mas proxima es la unica que importa para decidir si abrir esto ahora o
+    // despues. Las que no declaran fecha quedan fuera del orden: ordenar por un
+    // campo vacio las pondria primero, que es justo al reves.
+    const proxima = tareas
+      .filter(t => t.due_at)
+      .sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
+
+    $("#pendientes-proxima").textContent = proxima
+      ? `La más próxima: ${proxima.name} · vence ${fechaLegible(proxima.due_at)}`
+      : "Ninguna declara fecha de entrega.";
+
+    aviso.hidden = false;
+  } catch {
+    // En silencio y a proposito: sin sesion de Canvas no hay pendientes que
+    // mostrar, y eso ya lo dice el aviso de la sesion mas arriba.
+    aviso.hidden = true;
+  }
+}
+
 /* ───────── Cookie de Canvas ───────── */
 
 async function guardarCookie() {
@@ -402,19 +457,6 @@ const NOMBRE_TIPO = {
   modulo: "Modulos", pagina: "Paginas", tarea: "Tareas",
 };
 
-function dato(cifra, rotulo, alerta = false) {
-  const caja = document.createElement("div");
-  caja.className = `dato${alerta ? " alerta" : ""}`;
-  const n = document.createElement("span");
-  n.className = "cifra";
-  n.textContent = cifra;
-  const r = document.createElement("span");
-  r.className = "rotulo";
-  r.textContent = rotulo;
-  caja.append(n, r);
-  return caja;
-}
-
 function filaDeNota(item) {
   const fila = document.createElement("div");
   fila.className = "nota-item";
@@ -463,24 +505,51 @@ function filaDeNota(item) {
   return fila;
 }
 
-async function verArchivos() {
-  const boton = $("#ver-archivos");
-  const id = Number.parseInt($("#archivos-ramo").value, 10);
+/**
+ * Abre los archivos de un ramo, bajo los cursos.
+ *
+ * Recibe el ramo por argumento. Antes lo leia de un `<select>` que vivia en una
+ * tarjeta aparte, con su propio boton "Ver": dos caminos para lo mismo, porque
+ * la tarjeta del curso tambien llevaba a los archivos. Se quedo el camino que
+ * ya existia —pulsar el ramo— y se fue el formulario.
+ */
+async function verArchivos(courseId, titulo = "") {
+  const id = Number.parseInt(courseId, 10);
   if (!Number.isInteger(id)) return;
 
-  boton.disabled = true;
   ocultar($("#aviso-archivos"));
   estado.ramoAbierto = id;
+
+  // Se reemplaza la vista, no se agrega abajo.
+  $("#vista-cursos").hidden = true;
+  $("#vista-ramo").hidden = false;
+  $("#titulo-archivos").textContent = titulo || `Ramo ${id}`;
+  $("#resumen-ramo").textContent = "Leyendo el vault...";
+  $("#listado-ramo").replaceChildren();
+  // Arriba del todo: se entro a otra vista, no se desplego algo donde se estaba.
+  window.scrollTo({ top: 0, behavior: "auto" });
 
   try {
     const r = await pedir(`/api/ramo?course_id=${id}`);
 
-    $("#resumen-ramo").replaceChildren(
-      dato(r.resumen.notas, "notas"),
-      dato(r.resumen.descargados, "descargados"),
-      dato(r.resumen.textos_extraidos, "con texto"),
-      dato(r.resumen.adjuntos_sin_texto, "sin texto", r.resumen.adjuntos_sin_texto > 0),
-    );
+    // Si mientras se pedia esto se abrio otro ramo, esta respuesta llego tarde
+    // y hay que soltarla. Sin esto, `filaDeNota` arma cada enlace de descarga
+    // leyendo `estado.ramoAbierto` al PINTAR, no al pedir: pulsar un ramo y
+    // enseguida otro dejaba las filas del primero con el course_id del segundo,
+    // o sea descargas que apuntan a donde no es.
+    //
+    // La biblioteca publica ya resuelve esto en biblioteca.js:216, con un
+    // AbortController y un contador de version. Aqui basta la comparacion:
+    // la peticion que sobra se queda sin efecto y no hay estado que mantener.
+    if (estado.ramoAbierto !== id) return;
+
+    // Una linea, no cuatro cifras en fila: aqui el dato es contexto del titulo,
+    // y las cifras grandes competian con el nombre del ramo.
+    const partes = [`${r.resumen.notas} notas`];
+    if (r.resumen.descargados) partes.push(`${r.resumen.descargados} descargados`);
+    if (r.resumen.textos_extraidos) partes.push(`${r.resumen.textos_extraidos} con texto`);
+    if (r.resumen.adjuntos_sin_texto) partes.push(`${r.resumen.adjuntos_sin_texto} sin texto`);
+    $("#resumen-ramo").textContent = partes.join(" · ");
 
     const bloques = r.grupos.map(grupo => {
       const card = document.createElement("div");
@@ -503,535 +572,13 @@ async function verArchivos() {
 
     $("#listado-ramo").replaceChildren(...bloques);
     if (!bloques.length) {
-      nota($("#aviso-archivos"), "Este ramo no tiene nada en tu vault.", " Sincronizalo desde Material.");
+      nota($("#aviso-archivos"), "Este ramo no tiene nada en tu vault.", " Sincronízalo desde Material.");
     }
   } catch (error) {
     $("#listado-ramo").replaceChildren();
     avisoDeError($("#aviso-archivos"), "No se pudo leer el ramo", error);
   } finally {
     boton.disabled = false;
-  }
-}
-
-/* ───────── Grafo del vault ───────── */
-
-/*
- * Los seis tipos de nota, en una sola familia.
- *
- * Antes eran un arcoiris: azul, celeste, verde, ambar, gris y morado, un color
- * por tipo elegido sin relacion entre si. Contra el resto de la pantalla
- * —papel, tinta y un acento— el grafo parecia de otra aplicacion.
- *
- * Ahora los seis salen del mismo eje azul-tinta y se distinguen por claridad,
- * no por tono. El unico que se sale es el anuncio: es el tipo que avisa de
- * algo, conviene que salte, y un ocre apagado lo consigue sin traer un color
- * saturado a la paleta.
- *
- * Es el unico sitio de la interfaz con mas de tres valores, y es a proposito:
- * seis categorias necesitan seis marcas distinguibles, y la leyenda esta justo
- * debajo del lienzo para nombrarlas.
- */
-const COLOR_TIPO = {
-  modulo: "#004E9A",     // el acento: el nodo que estructura
-  pagina: "#6BA3D6",     // azul claro
-  tarea: "#13263A",      // casi tinta
-  anuncio: "#A8762F",    // el unico calido: es el que avisa
-  archivo: "#9BA5B0",    // pizarra clara
-  discusion: "#5A6B7D",  // pizarra media
-};
-
-const ANCHO_GRAFO = 1400, ALTO_GRAFO = 900;
-
-// Mas alla de esta distancia la repulsion entre notas es despreciable y no se
-// calcula. La separacion a larga distancia la aportan los centros de ramo.
-const CORTE = 110;
-
-let simulacion = null;
-
-/**
- * Detiene la simulacion en curso.
- *
- * El `viva` no sobra. Cancelar el cuadro pendiente no basta: el bucle anterior
- * vuelve a pedir uno nuevo desde dentro de si mismo y lo guarda en la
- * simulacion que acaba de reemplazarlo, asi que cada redibujo dejaba un bucle
- * zombi corriendo para siempre.
- */
-function pararSimulacion() {
-  if (simulacion) {
-    simulacion.viva = false;
-    cancelAnimationFrame(simulacion.cuadro);
-    simulacion = null;
-  }
-}
-
-const leerColor = nombre =>
-  getComputedStyle(document.documentElement).getPropertyValue(nombre).trim();
-
-/**
- * Dibuja el vault completo, como el grafo global de Obsidian.
- *
- * ───────── Decisiones que no son obvias ─────────
- *
- * 1. CANVAS y no SVG. Con un ramo (24 notas) el SVG iba perfecto; con las 1.252
- *    del vault hay que tocar unos 2.600 elementos del DOM por cuadro y eso no
- *    lo mueve ningun navegador. En canvas se repinta todo de una.
- *
- * 2. Repulsion en dos escalas. Entre notas es local, por rejilla: cada nota
- *    solo se compara con las de las celdas vecinas. Pero con solo eso los ramos
- *    quedaban revueltos, porque nada empuja a un grupo lejos de otro; entonces
- *    aparte se repelen los CENTROS de cada ramo — veinte puntos, coste nulo — y
- *    eso es lo que separa las islas.
- *
- * 3. La simulacion SE DUERME. Cuando el grafo se acomoda deja de calcular y de
- *    repintar, y solo despierta si mueves, haces zoom o arrastras. Un grafo
- *    quieto no tiene por que gastar bateria, y asi el tamano del vault deja de
- *    importar una vez colocado.
- */
-function dibujarGrafo({ nodos, aristas }) {
-  pararSimulacion();
-
-  const lienzo = $("#lienzo-grafo");
-  const ctx = lienzo.getContext("2d");
-  const globo = $("#globo");
-  globo.hidden = true;
-
-  if (!nodos.length) {
-    ctx.clearRect(0, 0, lienzo.width, lienzo.height);
-    return;
-  }
-
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  lienzo.width = ANCHO_GRAFO * dpr;
-  lienzo.height = ALTO_GRAFO * dpr;
-
-  const puntos = nodos.map((n, i) => {
-    const t = i / nodos.length;
-    const angulo = t * Math.PI * 2 * 9;
-    const radio = 40 + t * 420;
-    return {
-      x: ANCHO_GRAFO / 2 + Math.cos(angulo) * radio,
-      y: ALTO_GRAFO / 2 + Math.sin(angulo) * radio,
-      vx: 0, vy: 0, fijo: false,
-    };
-  });
-
-  const maxGrado = Math.max(1, ...nodos.map(n => n.grado));
-  const radios = nodos.map(n => 2.5 + Math.sqrt(n.grado / maxGrado) * 8);
-  const colores = nodos.map(n => COLOR_TIPO[n.tipo] || "#888");
-
-  const ramos = [...new Set(nodos.map(n => n.curso))];
-  const ramoDe = nodos.map(n => ramos.indexOf(n.curso));
-  const centros = ramos.map(() => ({ x: 0, y: 0, n: 0, fx: 0, fy: 0 }));
-
-  const etiquetas = [];
-  nodos.forEach((n, i) => {
-    if (n.grado >= Math.max(4, maxGrado * 0.5)) {
-      etiquetas.push({ i, texto: n.titulo.length > 26 ? `${n.titulo.slice(0, 25)}…` : n.titulo });
-    }
-  });
-
-  const REPULSION = 1200, RESORTE = 0.03, LARGO = 48;
-  const REPULSION_RAMOS = 90_000, COHESION = 0.004, CENTRO = 0.15;
-
-  const celdas = new Map();
-  // La vista es independiente de la simulacion: encuadra sola hasta que tocas
-  // el zoom, y desde ahi manda lo que tu hiciste.
-  const vista = { escala: 1, dx: 0, dy: 0, manual: false };
-  let alfa = 1;
-  let repintar = true;
-
-  const mia = { cuadro: 0, viva: true };
-
-  /* ───────── Vista ───────── */
-
-  function encuadrar() {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of puntos) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-    const margen = 40;
-    const escala = Math.min(
-      (ANCHO_GRAFO - margen * 2) / Math.max(1, maxX - minX),
-      (ALTO_GRAFO - margen * 2) / Math.max(1, maxY - minY),
-      1.6,
-    );
-    // Se persigue con suavidad: si no, el dibujo da saltos mientras se acomoda.
-    vista.escala += (escala - vista.escala) * 0.08;
-    vista.dx += ((ANCHO_GRAFO - (minX + maxX) * vista.escala) / 2 - vista.dx) * 0.08;
-    vista.dy += ((ALTO_GRAFO - (minY + maxY) * vista.escala) / 2 - vista.dy) * 0.08;
-  }
-
-  const aMundo = (sx, sy) => {
-    const caja = lienzo.getBoundingClientRect();
-    const x = ((sx - caja.left) / caja.width) * ANCHO_GRAFO;
-    const y = ((sy - caja.top) / caja.height) * ALTO_GRAFO;
-    return { x: (x - vista.dx) / vista.escala, y: (y - vista.dy) / vista.escala };
-  };
-
-  /* ───────── Dibujo ───────── */
-
-  function pintar() {
-    if (!vista.manual) encuadrar();
-
-    const fondo = leerColor("--card");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = `hsl(${fondo})`;
-    ctx.fillRect(0, 0, ANCHO_GRAFO, ALTO_GRAFO);
-    ctx.translate(vista.dx, vista.dy);
-    ctx.scale(vista.escala, vista.escala);
-
-    ctx.strokeStyle = `hsl(${leerColor("--border-strong")} / .45)`;
-    ctx.lineWidth = 0.7 / vista.escala;
-    ctx.beginPath();
-    for (const [a, b] of aristas) {
-      ctx.moveTo(puntos[a].x, puntos[a].y);
-      ctx.lineTo(puntos[b].x, puntos[b].y);
-    }
-    ctx.stroke();
-
-    for (let i = 0; i < puntos.length; i += 1) {
-      ctx.beginPath();
-      ctx.arc(puntos[i].x, puntos[i].y, radios[i], 0, Math.PI * 2);
-      ctx.fillStyle = colores[i];
-      ctx.fill();
-      // Los fijados llevan un anillo: hay que poder ver cuales clavaste.
-      if (puntos[i].fijo) {
-        ctx.lineWidth = 2 / vista.escala;
-        ctx.strokeStyle = `hsl(${leerColor("--foreground")})`;
-        ctx.stroke();
-      }
-    }
-
-    ctx.font = `${10 / vista.escala}px ui-monospace, 'Cascadia Mono', Consolas, monospace`;
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3 / vista.escala;
-    ctx.strokeStyle = `hsl(${fondo})`;
-    ctx.fillStyle = `hsl(${leerColor("--muted-foreground")})`;
-    for (const e of etiquetas) {
-      const y = puntos[e.i].y - radios[e.i] - 5 / vista.escala;
-      ctx.strokeText(e.texto, puntos[e.i].x, y);
-      ctx.fillText(e.texto, puntos[e.i].x, y);
-    }
-  }
-
-  /* ───────── Simulacion ───────── */
-
-  function fisica() {
-    celdas.clear();
-    for (let i = 0; i < puntos.length; i += 1) {
-      const clave = `${Math.floor(puntos[i].x / CORTE)},${Math.floor(puntos[i].y / CORTE)}`;
-      const celda = celdas.get(clave);
-      if (celda) celda.push(i); else celdas.set(clave, [i]);
-    }
-
-    for (const [clave, aqui] of celdas) {
-      const [cx, cy] = clave.split(",").map(Number);
-      // Solo la mitad de las vecinas: la otra mitad ya mira hacia aca.
-      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
-        const vecina = dx === 0 && dy === 0 ? aqui : celdas.get(`${cx + dx},${cy + dy}`);
-        if (!vecina) continue;
-        const misma = vecina === aqui;
-
-        for (let m = 0; m < aqui.length; m += 1) {
-          for (let k = misma ? m + 1 : 0; k < vecina.length; k += 1) {
-            const i = aqui[m], o = vecina[k];
-            let ddx = puntos[o].x - puntos[i].x, ddy = puntos[o].y - puntos[i].y;
-            let d2 = ddx * ddx + ddy * ddy;
-            if (d2 > CORTE * CORTE) continue;
-            if (d2 < 1) { ddx = (i % 7) - 3; ddy = (o % 5) - 2; d2 = 10; }
-            const d = Math.sqrt(d2);
-            const f = (REPULSION / d2) * alfa;
-            puntos[i].vx -= (ddx / d) * f; puntos[i].vy -= (ddy / d) * f;
-            puntos[o].vx += (ddx / d) * f; puntos[o].vy += (ddy / d) * f;
-          }
-        }
-      }
-    }
-
-    for (const [a, b] of aristas) {
-      const dx = puntos[b].x - puntos[a].x, dy = puntos[b].y - puntos[a].y;
-      const d = Math.hypot(dx, dy) || 1;
-      const f = (d - LARGO) * RESORTE * alfa;
-      puntos[a].vx += (dx / d) * f; puntos[a].vy += (dy / d) * f;
-      puntos[b].vx -= (dx / d) * f; puntos[b].vy -= (dy / d) * f;
-    }
-
-    for (const c of centros) { c.x = 0; c.y = 0; c.n = 0; c.fx = 0; c.fy = 0; }
-    for (let i = 0; i < puntos.length; i += 1) {
-      const c = centros[ramoDe[i]];
-      c.x += puntos[i].x; c.y += puntos[i].y; c.n += 1;
-    }
-    for (const c of centros) if (c.n) { c.x /= c.n; c.y /= c.n; }
-
-    for (let i = 0; i < centros.length; i += 1) {
-      for (let k = i + 1; k < centros.length; k += 1) {
-        let dx = centros[k].x - centros[i].x, dy = centros[k].y - centros[i].y;
-        let d2 = dx * dx + dy * dy;
-        if (d2 < 1) { dx = (i % 5) - 2; dy = (k % 3) - 1; d2 = 10; }
-        const d = Math.sqrt(d2);
-        const f = (REPULSION_RAMOS / d2) * alfa;
-        centros[i].fx -= (dx / d) * f; centros[i].fy -= (dy / d) * f;
-        centros[k].fx += (dx / d) * f; centros[k].fy += (dy / d) * f;
-      }
-      centros[i].fx += (ANCHO_GRAFO / 2 - centros[i].x) * CENTRO * alfa;
-      centros[i].fy += (ALTO_GRAFO / 2 - centros[i].y) * CENTRO * alfa;
-    }
-
-    let movimiento = 0;
-    for (let i = 0; i < puntos.length; i += 1) {
-      const p = puntos[i];
-      if (p.fijo) { p.vx = 0; p.vy = 0; continue; }
-      const c = centros[ramoDe[i]];
-      p.vx += c.fx * 0.02 + (c.x - p.x) * COHESION * alfa;
-      p.vy += c.fy * 0.02 + (c.y - p.y) * COHESION * alfa;
-      p.x += p.vx; p.y += p.vy;
-      p.vx *= 0.84; p.vy *= 0.84;
-      movimiento += Math.abs(p.vx) + Math.abs(p.vy);
-    }
-    alfa *= 0.994;
-    return movimiento / puntos.length;
-  }
-
-  function paso() {
-    if (!mia.viva) return;
-
-    if (alfa > 0.01) {
-      const quietud = fisica();
-      repintar = true;
-      // Se duerme cuando ya casi no se mueve: a partir de ahi no se calcula ni
-      // se repinta hasta que alguien toque algo.
-      if (quietud < 0.02 && alfa < 0.25) alfa = 0;
-    }
-
-    if (repintar) { pintar(); repintar = false; }
-    mia.cuadro = requestAnimationFrame(paso);
-  }
-
-  /** Vuelve a darle energia: al arrastrar, al fijar o al soltar los fijados. */
-  function despertar(energia = 0.3) {
-    alfa = Math.max(alfa, energia);
-    repintar = true;
-  }
-
-  /* ───────── Puntero ───────── */
-
-  function nodoEn(p) {
-    let mejor = -1, mejorD = Infinity;
-    for (let i = 0; i < puntos.length; i += 1) {
-      const d = Math.hypot(puntos[i].x - p.x, puntos[i].y - p.y);
-      const alcance = Math.max(radios[i] + 3, 7 / vista.escala);
-      if (d < alcance && d < mejorD) { mejor = i; mejorD = d; }
-    }
-    return mejor;
-  }
-
-  let arrastrando = null;   // nodo
-  let paneando = null;      // fondo
-
-  lienzo.addEventListener("pointerdown", evento => {
-    const p = aMundo(evento.clientX, evento.clientY);
-    const i = nodoEn(p);
-    lienzo.setPointerCapture(evento.pointerId);
-    evento.preventDefault();
-
-    if (i >= 0) {
-      arrastrando = { i, movido: false, desde: p, estabaFijo: puntos[i].fijo };
-      puntos[i].fijo = true;
-    } else {
-      paneando = { x: evento.clientX, y: evento.clientY, dx: vista.dx, dy: vista.dy };
-      lienzo.style.cursor = "grabbing";
-    }
-  });
-
-  lienzo.addEventListener("pointermove", evento => {
-    if (arrastrando) {
-      const p = aMundo(evento.clientX, evento.clientY);
-      if (Math.hypot(p.x - arrastrando.desde.x, p.y - arrastrando.desde.y) > 4 / vista.escala) {
-        arrastrando.movido = true;
-      }
-      puntos[arrastrando.i].x = p.x;
-      puntos[arrastrando.i].y = p.y;
-      despertar(0.25);
-      globo.hidden = true;
-      return;
-    }
-
-    if (paneando) {
-      // Mover el fondo es cosa de la vista; en cuanto lo tocas, el encuadre
-      // automatico se aparta y no vuelve a pelearte la camara.
-      const caja = lienzo.getBoundingClientRect();
-      const factor = ANCHO_GRAFO / caja.width;
-      vista.manual = true;
-      vista.dx = paneando.dx + (evento.clientX - paneando.x) * factor;
-      vista.dy = paneando.dy + (evento.clientY - paneando.y) * factor;
-      repintar = true;
-      return;
-    }
-
-    const p = aMundo(evento.clientX, evento.clientY);
-    const i = nodoEn(p);
-    lienzo.style.cursor = i < 0 ? "grab" : "pointer";
-    if (i < 0) { globo.hidden = true; return; }
-
-    const n = nodos[i];
-    globo.innerHTML = "";
-    const t = document.createElement("strong");
-    t.textContent = n.titulo;
-    const sub = document.createElement("span");
-    sub.textContent = `${n.curso} · ${n.tipo} · ${n.grado} enlaces${puntos[i].fijo ? " · fijado" : ""}`;
-    globo.append(t, sub);
-    globo.style.left = `${evento.clientX + 14}px`;
-    globo.style.top = `${evento.clientY + 14}px`;
-    globo.hidden = false;
-  });
-
-  lienzo.addEventListener("pointerleave", () => { globo.hidden = true; });
-
-  lienzo.addEventListener("pointerup", evento => {
-    lienzo.releasePointerCapture(evento.pointerId);
-
-    if (paneando) { paneando = null; lienzo.style.cursor = "grab"; return; }
-    if (!arrastrando) return;
-
-    const { i, movido, estabaFijo } = arrastrando;
-    arrastrando = null;
-
-    if (movido) {
-      // Arrastrar deja el nodo clavado donde lo soltaste. Es lo que se espera
-      // al mover algo a proposito, y permite ordenar el grafo a mano.
-      puntos[i].fijo = true;
-      despertar(0.25);
-      actualizarFijados();
-      return;
-    }
-
-    // Sin movimiento es un clic: si ya estaba fijado, lo suelta; si no, abre.
-    if (estabaFijo) {
-      puntos[i].fijo = false;
-      despertar();
-      actualizarFijados();
-    } else {
-      // El pointerdown lo habia fijado para poder arrastrarlo; si no se movio,
-      // se suelta. Hay que refrescar el contador o queda diciendo que hay uno
-      // fijado cuando ya no lo esta.
-      puntos[i].fijo = false;
-      actualizarFijados();
-      abrirNota(nodos[i]);
-    }
-  });
-
-  /* ───────── Zoom ───────── */
-
-  lienzo.addEventListener("wheel", evento => {
-    evento.preventDefault();
-    const caja = lienzo.getBoundingClientRect();
-    const sx = ((evento.clientX - caja.left) / caja.width) * ANCHO_GRAFO;
-    const sy = ((evento.clientY - caja.top) / caja.height) * ALTO_GRAFO;
-
-    const factor = Math.exp(-evento.deltaY * 0.0014);
-    const nueva = Math.max(0.15, Math.min(8, vista.escala * factor));
-
-    // El zoom se ancla al cursor: el punto que esta bajo el raton se queda
-    // donde esta. Sin esto, acercarse arrastra el grafo hacia una esquina.
-    vista.dx = sx - ((sx - vista.dx) / vista.escala) * nueva;
-    vista.dy = sy - ((sy - vista.dy) / vista.escala) * nueva;
-    vista.escala = nueva;
-    vista.manual = true;
-    repintar = true;
-  }, { passive: false });
-
-  /* ───────── Controles ───────── */
-
-  function actualizarFijados() {
-    const n = puntos.filter(p => p.fijo).length;
-    $("#soltar-fijados").hidden = n === 0;
-    $("#soltar-fijados").textContent = n === 1 ? "Soltar 1 fijado" : `Soltar ${n} fijados`;
-  }
-
-  simulacion = mia;
-  mia.soltarFijados = () => {
-    for (const p of puntos) p.fijo = false;
-    despertar(0.5);
-    actualizarFijados();
-  };
-  mia.reencuadrar = () => {
-    vista.manual = false;
-    repintar = true;
-  };
-  actualizarFijados();
-  mia.cuadro = requestAnimationFrame(paso);
-
-  $("#leyenda-grafo").replaceChildren(
-    ...Object.entries(COLOR_TIPO)
-      .filter(([tipo]) => nodos.some(n => n.tipo === tipo))
-      .map(([tipo, color]) => {
-        const s = document.createElement("span");
-        const i = document.createElement("i");
-        i.style.background = color;
-        s.append(i, document.createTextNode(NOMBRE_TIPO[tipo] || tipo));
-        return s;
-      }),
-  );
-}
-
-/** Abre la nota de un nodo en el cajon lateral. */
-async function abrirNota(nodo) {
-  const cajon = $("#cajon");
-  $("#cajon-titulo").textContent = nodo.titulo;
-  $("#cajon-tipo").textContent = nodo.curso ? `${nodo.tipo} · ${nodo.curso}` : nodo.tipo;
-  $("#cajon-cuerpo").textContent = "Leyendo...";
-  $("#cajon-abrir").hidden = true;
-  cajon.hidden = false;
-
-  // El cajon se abre al pulsar un punto del grafo, lejos de aqui en la pagina.
-  // Sin mover el foco, con teclado o lector de pantalla no hay forma de saber
-  // que aparecio algo ni de llegar a leerlo.
-  cajon.focus();
-
-  try {
-    // El nodo trae su propio ramo: en el grafo global conviven veinte.
-    const curso = nodo.course_id ?? estado.ramoAbierto;
-    const ruta = nodo.nodo ?? nodo.id;
-    const n = await pedir(`/api/nota?course_id=${curso}&nodo=${encodeURIComponent(ruta)}`);
-    $("#cajon-cuerpo").textContent = n.cuerpo.trim() || "Esta nota no tiene cuerpo.";
-
-    // Si es un adjunto descargado, ademas del texto se puede abrir el archivo.
-    if (n.tipo === "archivo" && n.descargado) {
-      const abrir = $("#cajon-abrir");
-      abrir.href = `/api/archivo?course_id=${curso}&file_id=${n.id}`;
-      abrir.hidden = false;
-    }
-  } catch (error) {
-    $("#cajon-cuerpo").textContent = `No se pudo leer: ${error.message}`;
-  }
-}
-
-async function verGrafo() {
-  const boton = $("#ver-grafo");
-  boton.disabled = true;
-  boton.textContent = "Dibujando...";
-  ocultar($("#aviso-grafo"));
-  $("#cajon").hidden = true;
-  $("#resumen-grafo").textContent = "Leyendo el vault...";
-
-  try {
-    const g = await pedir("/api/grafo");
-    dibujarGrafo(g);
-    $("#resumen-grafo").textContent =
-      `${g.nodos.length} notas de ${g.cursos.length} ramos, ${g.aristas.length} enlaces`;
-
-    if (!g.nodos.length) {
-      nota($("#aviso-grafo"), "Tu vault esta vacio.", " Sincroniza tus ramos desde Material.");
-    }
-  } catch (error) {
-    $("#resumen-grafo").textContent = "";
-    avisoDeError($("#aviso-grafo"), "No se pudo dibujar el grafo", error);
-  } finally {
-    boton.disabled = false;
-    boton.textContent = "Dibujar todo";
   }
 }
 
@@ -1093,14 +640,15 @@ async function cargarGuias() {
       listado.replaceChildren();
       const vacio = document.createElement("p");
       vacio.className = "vacio";
-      vacio.textContent = "Todavia no armas ninguna. Elige un ramo y un tema aca arriba.";
+      vacio.textContent =
+        "Todavía no armas ninguna. Elige un ramo y escribe un tema en la barra de abajo.";
       listado.append(vacio);
       return;
     }
     listado.replaceChildren(...guias.map(filaDeGuia));
   } catch (error) {
     listado.replaceChildren();
-    avisoDeError($("#aviso-guia"), "No se pudo leer tus guias", error);
+    avisoDeError($("#aviso-composer"), "No se pudo leer tus guias", error);
   }
 }
 
@@ -1134,24 +682,24 @@ function pintarExcluidas(excluidas) {
 }
 
 async function armarGuia() {
-  const courseId = Number.parseInt($("#guia-ramo").value, 10);
-  const tema = $("#guia-tema").value.trim();
+  const courseId = Number.parseInt($("#ramo-activo").value, 10);
+  const tema = $("#composer-texto").value.trim();
 
   if (!Number.isInteger(courseId)) {
-    nota($("#aviso-guia"), "Elige un ramo", " Primero sincroniza tus ramos en la pestana Material.", "mala");
+    nota($("#aviso-composer"), "Elige un ramo", " Primero sincroniza tus ramos en Material.", "mala");
     return;
   }
   if (!tema) {
-    nota($("#aviso-guia"), "Falta el tema", " Es lo que decide que material entra en la guia.", "mala");
-    $("#guia-tema").focus();
+    nota($("#aviso-composer"), "Falta el tema", " Es lo que decide qué material entra en la guía.", "mala");
+    $("#composer-texto").focus();
     return;
   }
 
-  const boton = $("#armar-guia");
+  const boton = $("#composer-enviar");
   boton.disabled = true;
   boton.textContent = "Armando...";
   ocultar($("#excluidas-guia"));
-  nota($("#aviso-guia"), "Armando la guia.", " Buscando material...");
+  nota($("#aviso-composer"), "Armando la guía.", " Buscando material...");
 
   try {
     const { trabajo } = await enviar("/api/guia", {
@@ -1172,11 +720,11 @@ async function armarGuia() {
       await espera(3000);
       estadoTrabajo = await pedir(`/api/trabajo?id=${encodeURIComponent(trabajo)}`);
       if (estadoTrabajo.estado !== "corriendo") break;
-      nota($("#aviso-guia"), "Armando la guia.", ` ${textoDeAvance(estadoTrabajo.avance)}`);
+      nota($("#aviso-composer"), "Armando la guía.", ` ${textoDeAvance(estadoTrabajo.avance)}`);
     }
 
     if (estadoTrabajo.estado === "fallido") {
-      nota($("#aviso-guia"), "No se pudo armar la guia", ` ${estadoTrabajo.error}`, "mala");
+      nota($("#aviso-composer"), "No se pudo armar la guia", ` ${estadoTrabajo.error}`, "mala");
       return;
     }
 
@@ -1189,7 +737,7 @@ async function armarGuia() {
       extractos ? `${extractos} como extracto literal` : null,
     ].filter(Boolean).join(", ");
 
-    const aviso = $("#aviso-guia");
+    const aviso = $("#aviso-composer");
     if (r.latex?.ok) {
       nota(aviso, "Listo.", ` ${detalle}. `, "buena");
       aviso.append(enlaceDeGuia({ ...r, pdf: true }, "pdf", "abrir el PDF"));
@@ -1208,7 +756,7 @@ async function armarGuia() {
     pintarExcluidas(r.excluidas);
     await cargarGuias();
   } catch (error) {
-    avisoDeError($("#aviso-guia"), "No se pudo armar la guia", error);
+    avisoDeError($("#aviso-composer"), "No se pudo armar la guia", error);
   } finally {
     boton.disabled = false;
     boton.textContent = "Armar la guia";
@@ -1217,7 +765,76 @@ async function armarGuia() {
 
 /* ───────── Chat con el modelo local ───────── */
 
-function turno(quien, texto, { clase = "", citas = [] } = {}) {
+/**
+ * Lo que el ayudante fue a buscar antes de responder, en una linea.
+ *
+ * Se muestra porque el ayudante dejo de hacer una sola busqueda fija: ahora el
+ * modelo decide si le falta algo y va por mas. Eso es justo lo que no se puede
+ * comprobar leyendo la respuesta, y sin mostrarlo la unica forma de saber si
+ * busco bien seria confiar. Los pasos del codigo no se listan: lo que importa
+ * aca es lo que decidio el modelo.
+ */
+function pintarRastro(bloque, pasos) {
+  const busquedas = (pasos || []).filter(p => p.paso === "busqueda" && p.tema);
+  if (!busquedas.length) return;
+
+  const pie = document.createElement("div");
+  pie.className = "rastro";
+
+  const rotulo = document.createElement("span");
+  rotulo.className = "rotulo";
+  rotulo.textContent = "Fue a buscar:";
+  pie.append(rotulo);
+
+  for (const paso of busquedas.slice(0, 6)) {
+    const etiqueta = document.createElement("span");
+    etiqueta.className = "busqueda";
+    etiqueta.textContent = paso.tema;
+    etiqueta.title = paso.nota
+      ? paso.nota
+      : `${paso.fuentes || 0} ${paso.fuentes === 1 ? "fuente" : "fuentes"} nuevas`;
+    if (paso.nota || !paso.fuentes) etiqueta.classList.add("vacia");
+    pie.append(etiqueta);
+  }
+
+  bloque.append(pie);
+  pintarTrabajo(bloque, pasos);
+}
+
+/**
+ * Lo otro que hizo: leer los documentos de a uno y revisar lo que escribio.
+ *
+ * Va en una linea aparte y en pasado, porque no son busquedas: son los dos pasos
+ * que existen porque el modelo es chico. Saberlo cambia como se lee una
+ * respuesta — si dice que leyo cuatro documentos y aun asi algo no esta, es que
+ * no esta.
+ */
+function pintarTrabajo(bloque, pasos) {
+  const revisiones = (pasos || []).filter(p => p.paso === "revision");
+  const critica = (pasos || []).find(p => p.paso === "critica" && typeof p.falta === "number");
+  if (!revisiones.length && !critica) return;
+
+  const partes = [];
+  if (revisiones.length) {
+    const conAlgo = revisiones.filter(p => p.frases > 0).length;
+    partes.push(
+      `leyó ${revisiones.length} ${revisiones.length === 1 ? "documento" : "documentos"} de a uno`
+      + (conAlgo ? `, ${conAlgo} con algo que servía` : ", ninguno tenía lo que buscaba"),
+    );
+  }
+  if (critica) {
+    partes.push(critica.falta
+      ? `se revisó y completó ${critica.falta} ${critica.falta === 1 ? "dato que faltaba" : "datos que faltaban"}`
+      : "se revisó y no faltaba nada");
+  }
+
+  const linea = document.createElement("p");
+  linea.className = "trabajo";
+  linea.textContent = partes.join(" · ");
+  bloque.append(linea);
+}
+
+function turno(quien, texto, { clase = "", citas = [], pasos = [] } = {}) {
   const bloque = document.createElement("article");
   bloque.className = `turno ${clase}`.trim();
 
@@ -1250,13 +867,19 @@ function turno(quien, texto, { clase = "", citas = [] } = {}) {
     bloque.append(pie);
   }
 
+  pintarRastro(bloque, pasos);
+
   $("#conversacion").append(bloque);
+  // El vacio explica que hace esto, y deja de hacer falta en cuanto hay un
+  // turno: a partir de ahi solo estorba al contenido real.
+  $("#chat-vacio").hidden = true;
   bloque.scrollIntoView({ block: "end", behavior: "smooth" });
   return bloque;
 }
 
 async function comprobarModelo() {
-  const insignias = ["#estado-modelo", "#estado-modelo-guias"].map($);
+  // Una sola insignia desde que el chat y las guias comparten pantalla.
+  const insignias = [$("#estado-modelo")];
 
   const pintar = (listo, texto) => {
     for (const insignia of insignias) {
@@ -1269,55 +892,57 @@ async function comprobarModelo() {
     const estadoModelo = await pedir("/api/modelo");
     const listo = estadoModelo.vivo && estadoModelo.disponible;
     pintar(listo, listo ? estadoModelo.modelo : "modelo no disponible");
-    $("#nombre-modelo").textContent = listo
+    $("#pie-composer").textContent = listo
       ? `${estadoModelo.modelo}, corriendo en tu maquina`
       : estadoModelo.mensaje || "";
 
     // Sin modelo la guia se puede armar igual, con extractos literales. Decirlo
     // aca evita que alguien pulse el boton y espere a que falle.
-    $("#aviso-modelo-guias").textContent = listo
+    $("#pie-composer").textContent = listo
       ? ""
-      : `${estadoModelo.mensaje || "Ollama no responde"}. Puedes armarla igual marcando «solo extractos literales».`;
+      : `${(estadoModelo.mensaje || "El modelo no responde").replace(/\.$/, "")}. Puedes armarla igual marcando «solo extractos literales».`;
   } catch {
     pintar(false, "modelo no disponible");
-    $("#aviso-modelo-guias").textContent =
-      "Ollama no responde. Puedes armar la guia igual marcando «solo extractos literales».";
+    $("#pie-composer").textContent =
+      "No se pudo comprobar el modelo. Puedes armar la guía igual marcando «solo extractos literales».";
   }
 }
 
 /** Los selectores de ramo se llenan con lo que hay en el vault. */
 function llenarRamosDelChat(cursos) {
   const conId = cursos.filter(c => c.course_id);
-  for (const selector of ["#chat-ramo", "#archivos-ramo", "#guia-ramo"]) {
+  for (const selector of ["#ramo-activo"]) {
     const select = $(selector);
     const previo = select.value;
     select.replaceChildren(...conId.map(c => new Option(c.titulo || c.carpeta, c.course_id)));
     if (previo && conId.some(c => String(c.course_id) === previo)) select.value = previo;
   }
-  $("#preguntar").disabled = conId.length === 0;
-  $("#armar-guia").disabled = conId.length === 0;
+  $("#composer-enviar").disabled = conId.length === 0;
+  $("#composer-enviar").disabled = conId.length === 0;
 }
 
 async function preguntar() {
-  const campo = $("#chat-pregunta");
+  const campo = $("#composer-texto");
   const pregunta = campo.value.trim();
-  const courseId = Number.parseInt($("#chat-ramo").value, 10);
+  const courseId = Number.parseInt($("#ramo-activo").value, 10);
 
   if (!pregunta) return;
   if (!Number.isInteger(courseId)) {
-    nota($("#aviso-chat"), "Elige un ramo", " Primero sincroniza tus ramos en la pestana Material.", "mala");
+    nota($("#aviso-composer"), "Elige un ramo", " Primero sincroniza tus ramos en Material.", "mala");
     return;
   }
 
-  const boton = $("#preguntar");
+  const boton = $("#composer-enviar");
   boton.disabled = true;
-  ocultar($("#aviso-chat"));
+  ocultar($("#aviso-composer"));
 
   turno("Tu", pregunta, { clase: "mio" });
   estado.chat.push({ role: "user", content: pregunta });
   campo.value = "";
 
-  const esperando = turno("Ayudante", "Buscando en tu material...", { clase: "pensando" });
+  // Dice las dos cosas que hace, porque la segunda puede tardar: busca, mira si
+  // le falta algo para cada parte de la pregunta, y vuelve a buscar si falta.
+  const esperando = turno("Ayudante", "Buscando en tu material y viendo que falta...", { clase: "pensando" });
 
   try {
     const r = await enviar("/api/chat", {
@@ -1327,7 +952,7 @@ async function preguntar() {
     });
 
     esperando.remove();
-    turno("Ayudante", r.respuesta, { citas: r.citas || [] });
+    turno("Ayudante", r.respuesta, { citas: r.citas || [], pasos: r.pasos || [] });
     estado.chat.push({ role: "assistant", content: r.respuesta });
 
     // Si quedo material sin leer por falta de extractor, conviene saberlo: la
@@ -1335,14 +960,14 @@ async function preguntar() {
     const sinTexto = (r.excluidas || []).filter(e => /sin texto/i.test(e.motivo || "")).length;
     if (sinTexto) {
       nota(
-        $("#aviso-chat"),
+        $("#aviso-composer"),
         `${sinTexto} ${sinTexto === 1 ? "archivo quedo" : "archivos quedaron"} fuera por no tener texto extraido.`,
         " Son imagenes o PDF escaneados: el ayudante no pudo leerlos.",
       );
     }
   } catch (error) {
     esperando.remove();
-    avisoDeError($("#aviso-chat"), "No se pudo responder", error);
+    avisoDeError($("#aviso-composer"), "No se pudo responder", error);
   } finally {
     boton.disabled = false;
     campo.focus();
@@ -1440,100 +1065,6 @@ async function crearUsuario() {
   }
 }
 
-/* ───────── Encuesta ───────── */
-
-/** Dibuja una pregunta segun su tipo, con lo ya respondido si lo hay. */
-function campoDePregunta(pregunta, respuesta) {
-  const caja = document.createElement("div");
-  caja.className = "pregunta";
-
-  const enunciado = document.createElement("span");
-  enunciado.className = "enunciado";
-  enunciado.textContent = pregunta.obligatoria ? `${pregunta.texto} *` : pregunta.texto;
-  caja.append(enunciado);
-
-  if (pregunta.ayuda) {
-    const ayuda = document.createElement("p");
-    ayuda.className = "ayuda-p";
-    ayuda.textContent = pregunta.ayuda;
-    caja.append(ayuda);
-  }
-
-  // Escala y opcion se dibujan igual —una fila de radios—; lo unico que cambia
-  // es de donde salen los valores y que se compara para marcar el elegido.
-  if (pregunta.tipo === "escala" || pregunta.tipo === "opcion") {
-    const valores =
-      pregunta.tipo === "escala"
-        ? Array.from({ length: pregunta.max - pregunta.min + 1 }, (_, i) => String(pregunta.min + i))
-        : pregunta.opciones;
-
-    const escala = document.createElement("div");
-    escala.className = "escala";
-    for (const valor of valores) {
-      const etiqueta = document.createElement("label");
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = `p-${pregunta.id}`;
-      radio.value = valor;
-      radio.checked = respuesta !== undefined && respuesta !== null && String(respuesta) === valor;
-      const texto = document.createElement("span");
-      texto.textContent = valor;
-      etiqueta.append(radio, texto);
-      escala.append(etiqueta);
-    }
-    caja.append(escala);
-    return caja;
-  }
-
-  const area = document.createElement("textarea");
-  area.name = `p-${pregunta.id}`;
-  area.value = respuesta || "";
-  area.maxLength = 2000;
-  caja.append(area);
-  return caja;
-}
-
-async function cargarEncuesta() {
-  const destino = $("#encuesta-preguntas");
-  destino.textContent = "Cargando...";
-  try {
-    const { preguntas, mia } = await pedir("/api/encuesta");
-    estado.encuesta = preguntas;
-    destino.textContent = "";
-    for (const pregunta of preguntas) {
-      destino.append(campoDePregunta(pregunta, mia?.respuestas?.[pregunta.id]));
-    }
-    $("#encuesta-cuando").textContent = mia
-      ? `Respondida el ${new Date(mia.respondida).toLocaleDateString("es-CL")}. Si la vuelves a guardar, se reemplaza.`
-      : "Todavia no la has respondido.";
-  } catch (error) {
-    if (error.manejado) return;
-    destino.textContent = "";
-    avisoDeError($("#aviso-encuesta"), "No se pudo cargar la encuesta", error);
-  }
-}
-
-async function enviarEncuesta() {
-  const boton = $("#enviar-encuesta");
-  boton.disabled = true;
-  try {
-    const respuestas = {};
-    for (const pregunta of estado.encuesta || []) {
-      const campo =
-        document.querySelector(`[name="p-${pregunta.id}"]:checked`) ||
-        document.querySelector(`textarea[name="p-${pregunta.id}"]`);
-      if (campo && campo.value !== "") respuestas[pregunta.id] = campo.value;
-    }
-    await enviar("/api/encuesta", { respuestas });
-    await cargarEncuesta();
-    nota($("#aviso-encuesta"), "Gracias.", " Queda guardada; puedes cambiarla cuando quieras.", "buena");
-  } catch (error) {
-    if (!error.manejado) avisoDeError($("#aviso-encuesta"), "No se pudo guardar", error);
-  } finally {
-    boton.disabled = false;
-  }
-}
-
 /* ───────── Adopcion (administradores) ───────── */
 
 function tarjetaDeMetrica(cifra, rotulo, detalle) {
@@ -1616,10 +1147,7 @@ function filaDeAdopcion(fila) {
     ultima.title = new Date(fila.actividad.ultima).toLocaleString("es-CL");
   }
 
-  const encuesta = document.createElement("td");
-  encuesta.append(pastilla(fila.encuesta.respondida));
-
-  tr.append(quien, termino, pasos, uso, dias, ultima, encuesta);
+  tr.append(quien, termino, pasos, uso, dias, ultima);
   return tr;
 }
 
@@ -1636,50 +1164,18 @@ async function cargarAdopcion() {
       tarjetaDeMetrica(`${t.terminaron}/${datos.usuarios}`, "Terminaron el recorrido", `${t.terminaron_pct} %`),
       tarjetaDeMetrica(`${t.vuelven}/${datos.usuarios}`, "Volvieron otro dia", `${t.vuelven_pct} %`),
       tarjetaDeMetrica(String(t.activos_ultimos_7_dias), "Activos los ultimos 7 dias", `${t.activos_pct} %`),
+      // La cuarta tarjeta era "respondieron la encuesta". La encuesta se quito,
+      // y esto mide lo mismo con un dato que la plataforma ya tiene: una guia
+      // generada es alguien que llego hasta el final del recorrido.
       tarjetaDeMetrica(
-        `${t.respondieron_encuesta}/${datos.usuarios}`,
-        "Respondieron la encuesta",
-        t.promedio_sirvio === null
-          ? `${t.respondieron_pct} %`
-          : `${t.respondieron_pct} % · sirvio ${t.promedio_sirvio}/5`,
+        String(t.guias_generadas),
+        "Guias generadas",
+        `${t.eventos_registrados} eventos`,
       ),
     );
 
     for (const fila of datos.filas) cuerpo.append(filaDeAdopcion(fila));
 
-    // Las respuestas escritas, que es donde esta lo que no cabe en un numero.
-    const respuestas = $("#adopcion-respuestas");
-    respuestas.textContent = "";
-    const conEncuesta = datos.filas.filter(f => f.encuesta.respondida);
-    if (conEncuesta.length === 0) {
-      const vacio = document.createElement("p");
-      vacio.className = "nota-inline";
-      vacio.textContent = "Nadie ha respondido todavia.";
-      respuestas.append(vacio);
-      return;
-    }
-    // Los enunciados salen de /api/encuesta, que puede no haberse pedido nunca:
-    // a este panel se puede entrar directo, sin pasar por la pantalla de la
-    // encuesta. Sin esto, la lista muestra las claves crudas ("guia_fiel").
-    if (!estado.encuesta) {
-      estado.encuesta = (await pedir("/api/encuesta").catch(() => null))?.preguntas || [];
-    }
-    const rotulos = Object.fromEntries(estado.encuesta.map(p => [p.id, p.texto]));
-    for (const fila of conEncuesta) {
-      const bloque = document.createElement("div");
-      bloque.className = "pregunta";
-      const quien = document.createElement("span");
-      quien.className = "enunciado";
-      quien.textContent = fila.nombre;
-      bloque.append(quien);
-      for (const [clave, valor] of Object.entries(fila.encuesta.respuestas)) {
-        const linea = document.createElement("div");
-        linea.className = "nota-inline";
-        linea.textContent = `${rotulos[clave] || clave}: ${valor}`;
-        bloque.append(linea);
-      }
-      respuestas.append(bloque);
-    }
   } catch (error) {
     if (error.manejado) return;
     const tr = document.createElement("tr");
@@ -1778,7 +1274,7 @@ async function verPendientes() {
   const listado = $("#listado-pendientes");
   const estadoTexto = $("#estado-pendientes");
   ocultar($("#aviso-tareas"));
-  listado.textContent = "Preguntandole a Canvas...";
+  listado.textContent = "Preguntándole a Canvas...";
   estadoTexto.textContent = "";
 
   try {
@@ -2013,18 +1509,166 @@ async function confirmarEntrega() {
   }
 }
 
+/* ───────── El composer de Estudiar ─────────
+ *
+ * Una sola barra para los dos modos. Lo que cambia entre "Preguntar" y "Armar
+ * guia" no es la barra: es a que funcion llama el boton de enviar. Las dos leen
+ * el mismo ramo y el mismo texto, porque las dos le preguntan al mismo material.
+ *
+ * El modelo NO se elige aqui. Cual corre lo decide PLATAFORMA_MODELO en el
+ * servidor, asi que ponerlo en un desplegable seria ofrecer algo que la pantalla
+ * no puede cumplir: se informa en la insignia y se acabo.
+ */
+
+/** En cual de los dos modos esta. */
+let modoEstudiar = "preguntar";
+
+/** El ramo elegido, para el chip, sin tener que abrir el menu. */
+function pintarChipDeRamo() {
+  const seleccion = $("#ramo-activo").selectedOptions[0];
+  const texto = $("#chip-ramo-texto");
+  if (!seleccion || !seleccion.value) {
+    texto.textContent = "elige un ramo";
+    $("#chip-ramo").classList.add("chip-aviso");
+    return;
+  }
+  texto.textContent = seleccion.textContent;
+  $("#chip-ramo").classList.remove("chip-aviso");
+}
+
+/**
+ * El chip de la sesion de Canvas.
+ *
+ * Sin sesion se puede seguir preguntando —el material esta en el disco— pero no
+ * sincronizar, asi que no es un error: es un aviso con una salida. Por eso el
+ * chip es un boton y lleva a la pantalla donde se pega la cookie.
+ */
+function pintarChipDeSesion(viva) {
+  const chip = $("#chip-sesion");
+  chip.hidden = Boolean(viva);
+  if (!viva) chip.textContent = "sin sesion de Canvas · pegar cookie";
+}
+
+function abrirMenuComposer(abierto) {
+  const menu = $("#menu-composer");
+  menu.hidden = !abierto;
+  for (const boton of [$("#composer-mas"), $("#chip-ramo")]) {
+    boton.setAttribute("aria-expanded", String(abierto));
+  }
+  if (abierto) {
+    // Se ancla justo encima del composer, con su altura real: asi no hay un
+    // numero fijo que se desajuste cuando el aviso de abajo aparece o se va.
+    const zona = document.querySelector(".composer-zona");
+    menu.style.bottom = `${zona.offsetHeight + 8}px`;
+    $("#ramo-activo").focus();
+  }
+}
+
+/** Cambia de modo. Lo unico que cambia es el verbo, no la barra. */
+function ponerModoEstudiar(modo) {
+  modoEstudiar = modo;
+  for (const boton of document.querySelectorAll("[data-modo-estudiar]")) {
+    const activo = boton.dataset.modoEstudiar === modo;
+    boton.classList.toggle("activo", activo);
+    boton.setAttribute("aria-selected", String(activo));
+  }
+  $("#vista-preguntar").hidden = modo !== "preguntar";
+  $("#vista-guia").hidden = modo !== "guia";
+  // Los campos de la portada solo tienen sentido para una guia.
+  $("#opciones-de-guia").hidden = modo !== "guia";
+
+  const campo = $("#composer-texto");
+  campo.placeholder = modo === "guia"
+    ? "automatas finitos, o: que entra en la prueba 2"
+    : "¿Qué entra en la prueba 2?";
+  $("#composer-enviar").title = modo === "guia" ? "Armar la guía" : "Enviar";
+  ocultar($("#aviso-composer"));
+
+  if (modo === "guia") cargarGuias();
+  comprobarModelo();
+}
+
+/** Crece con el texto hasta el tope que fija el CSS, y no mas. */
+function ajustarAlto(campo) {
+  campo.style.height = "auto";
+  campo.style.height = `${Math.min(campo.scrollHeight, 160)}px`;
+}
+
+function activarComposer() {
+  $("#composer").addEventListener("submit", evento => {
+    evento.preventDefault();
+    if (modoEstudiar === "guia") armarGuia();
+    else preguntar();
+  });
+
+  for (const boton of document.querySelectorAll("[data-modo-estudiar]")) {
+    boton.addEventListener("click", () => ponerModoEstudiar(boton.dataset.modoEstudiar));
+  }
+
+  for (const boton of [$("#composer-mas"), $("#chip-ramo")]) {
+    boton.addEventListener("click", () => abrirMenuComposer($("#menu-composer").hidden));
+  }
+  $("#cerrar-menu-composer").addEventListener("click", () => {
+    abrirMenuComposer(false);
+    $("#composer-texto").focus();
+  });
+
+  $("#chip-sesion").addEventListener("click", () => irAPanel("cuenta"));
+
+  $("#ramo-activo").addEventListener("change", () => {
+    pintarChipDeRamo();
+    // Cambiar de ramo cambia de que se esta hablando, asi que la conversacion
+    // anterior deja de tener sentido como contexto. Se avisa en vez de
+    // arrastrarla en silencio.
+    if (estado.chat?.length) {
+      nota($("#aviso-composer"), "Cambiaste de ramo.",
+        " La conversación anterior sigue en pantalla, pero las respuestas nuevas salen del material de este ramo.");
+    }
+  });
+
+  const campo = $("#composer-texto");
+  campo.addEventListener("input", () => ajustarAlto(campo));
+  campo.addEventListener("keydown", evento => {
+    // Enter envia y Shift+Enter hace un salto de linea, que es lo que espera
+    // cualquiera que haya usado un chat. El formulario se encarga del resto.
+    if (evento.key === "Enter" && !evento.shiftKey && !evento.isComposing) {
+      evento.preventDefault();
+      $("#composer").requestSubmit();
+    }
+  });
+
+  // Escape cierra el menu, no la pantalla.
+  document.addEventListener("keydown", evento => {
+    if (evento.key === "Escape" && !$("#menu-composer").hidden) {
+      abrirMenuComposer(false);
+      $("#composer-mas").focus();
+    }
+  });
+
+  // Un clic fuera tambien lo cierra: un menu que solo se cierra por su propio
+  // boton es un menu que se queda abierto.
+  document.addEventListener("click", evento => {
+    const menu = $("#menu-composer");
+    if (menu.hidden) return;
+    if (menu.contains(evento.target)) return;
+    if ($("#composer-mas").contains(evento.target)) return;
+    if ($("#chip-ramo").contains(evento.target)) return;
+    abrirMenuComposer(false);
+  });
+}
+
 /* ───────── Armazon ───────── */
 
 /** Cambia de panel como si se hubiera pulsado su boton en la barra lateral. */
 function irAPanel(nombre) {
-  const boton = document.querySelector(`.lateral-nav .nav-item[data-panel="${nombre}"]`);
+  const boton = document.querySelector(`.menu .nav-item[data-panel="${nombre}"]`);
   if (boton) boton.click();
 }
 
 function activarNavegacion() {
-  for (const boton of document.querySelectorAll(".lateral-nav .nav-item")) {
+  for (const boton of document.querySelectorAll(".menu .nav-item[data-panel]")) {
     boton.addEventListener("click", () => {
-      for (const otro of document.querySelectorAll(".lateral-nav .nav-item")) {
+      for (const otro of document.querySelectorAll(".menu .nav-item[data-panel]")) {
         otro.classList.remove("activa");
         // La clase pinta; aria-current es lo que se dice. Sin esto, con lector
         // de pantalla los nueve items suenan exactamente igual.
@@ -2034,15 +1678,23 @@ function activarNavegacion() {
       boton.classList.add("activa");
       boton.setAttribute("aria-current", "page");
       $(`#panel-${boton.dataset.panel}`).hidden = false;
+      if (boton.dataset.panel === "material" && !$("#vista-ramo").hidden) {
+        $("#vista-ramo").hidden = true;
+        $("#vista-cursos").hidden = false;
+        estado.ramoAbierto = null;
+      }
       if (boton.dataset.panel === "usuarios") cargarUsuarios();
-      if (boton.dataset.panel === "encuesta") cargarEncuesta();
       if (boton.dataset.panel === "adopcion") cargarAdopcion();
-      if (boton.dataset.panel === "chat") comprobarModelo();
-      if (boton.dataset.panel === "archivos") verArchivos();
-      if (boton.dataset.panel === "guias") { comprobarModelo(); cargarGuias(); }
+      if (boton.dataset.panel === "estudiar") {
+        comprobarModelo();
+        pintarChipDeRamo();
+        if (modoEstudiar === "guia") cargarGuias();
+        // El campo recibe el foco al entrar: a esta pantalla se viene a
+        // escribir, y hacer que ademas haya que pulsar el campo es un clic que
+        // no aporta nada.
+        $("#composer-texto").focus();
+      }
       if (boton.dataset.panel === "tareas") verPendientes();
-      if (boton.dataset.panel === "grafo") verGrafo();
-      else pararSimulacion();
     });
   }
 
@@ -2053,6 +1705,35 @@ function activarNavegacion() {
       pintarModoDeAcceso();
     });
   }
+}
+
+/**
+ * El pliegue de la lateral.
+ *
+ * Se recuerda, porque quien la pliega es porque quiere el ancho para el chat o
+ * el material, y volverla a abrir en cada carga seria deshacerle la decision.
+ *
+ * Plegada no deja iconos a proposito: este proyecto no tiene, y media palabra
+ * cortada se lee peor que nada. Queda la tira con el boton.
+ */
+function activarPliegue() {
+  const app = $("#app");
+  const boton = $("#plegar");
+  if (localStorage.getItem("lateral") === "plegada") app.classList.add("plegada");
+
+  const pintar = () => {
+    const abierta = !app.classList.contains("plegada");
+    // La clase pinta; aria-expanded es lo que se dice. Sin esto, con lector de
+    // pantalla el boton suena igual plegada que abierta.
+    boton.setAttribute("aria-expanded", String(abierta));
+  };
+  pintar();
+
+  boton.addEventListener("click", () => {
+    const plegada = app.classList.toggle("plegada");
+    localStorage.setItem("lateral", plegada ? "plegada" : "abierta");
+    pintar();
+  });
 }
 
 function activarTema() {
@@ -2107,47 +1788,31 @@ async function arrancar() {
 function inicio() {
   activarNavegacion();
   activarTema();
+  activarPliegue();
 
   $("#form-acceso").addEventListener("submit", enviarAcceso);
   $("#salir").addEventListener("click", salir);
   $("#recargar").addEventListener("click", cargarMaterial);
   $("#sincronizar").addEventListener("click", sincronizar);
-  $("#preguntar").addEventListener("click", preguntar);
-  $("#ver-archivos").addEventListener("click", verArchivos);
-  $("#ver-grafo").addEventListener("click", verGrafo);
-  $("#soltar-fijados").addEventListener("click", () => simulacion?.soltarFijados?.());
-  $("#reencuadrar").addEventListener("click", () => simulacion?.reencuadrar?.());
-  const cerrarCajon = () => {
-    const cajon = $("#cajon");
-    if (cajon.hidden) return;
-    cajon.hidden = true;
-    // El foco vuelve al grafo, que es de donde salio. Si se deja en un
-    // elemento que acaba de ocultarse, la siguiente tabulacion empieza de cero
-    // arriba de la pagina.
-    $("#lienzo-grafo").focus({ preventScroll: true });
-  };
-
-  $("#cajon-cerrar").addEventListener("click", cerrarCajon);
-  document.addEventListener("keydown", evento => {
-    if (evento.key === "Escape") cerrarCajon();
+  $("#abrir-entregas").addEventListener("click", () => irAPanel("tareas"));
+  $("#volver-cursos").addEventListener("click", () => {
+    $("#vista-ramo").hidden = true;
+    $("#vista-cursos").hidden = false;
+    estado.ramoAbierto = null;
+    window.scrollTo({ top: 0, behavior: "auto" });
   });
+  activarComposer();
   $("#limpiar-chat").addEventListener("click", () => {
     estado.chat = [];
     $("#conversacion").replaceChildren();
-    ocultar($("#aviso-chat"));
+    $("#chat-vacio").hidden = false;
+    ocultar($("#aviso-composer"));
+    abrirMenuComposer(false);
   });
-  // Enter manda, Shift+Enter hace salto de linea: es lo que espera cualquiera
-  // que haya usado un chat antes.
-  $("#chat-pregunta").addEventListener("keydown", evento => {
-    if (evento.key === "Enter" && !evento.shiftKey) {
-      evento.preventDefault();
-      preguntar();
-    }
-  });
-  $("#armar-guia").addEventListener("click", armarGuia);
+  $("#composer-enviar").addEventListener("click", armarGuia);
   $("#recargar-guias").addEventListener("click", cargarGuias);
   // Enter en el tema arma la guia: es un formulario de un campo, en la practica.
-  $("#guia-tema").addEventListener("keydown", evento => {
+  $("#composer-texto").addEventListener("keydown", evento => {
     if (evento.key === "Enter") {
       evento.preventDefault();
       armarGuia();
@@ -2156,7 +1821,6 @@ function inicio() {
   $("#guardar-cookie").addEventListener("click", guardarCookie);
   $("#probar-cookie").addEventListener("click", probarCookie);
   $("#crear-usuario").addEventListener("click", crearUsuario);
-  $("#enviar-encuesta").addEventListener("click", enviarEncuesta);
 
   $("#ver-pendientes").addEventListener("click", verPendientes);
   $("#subir-archivo").addEventListener("click", subirArchivo);

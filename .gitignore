@@ -27,6 +27,8 @@ entregas/
 
 # Trabajo intermedio
 node_modules/
+__pycache__/
+biblioteca/retiros.json
 trabajos/
 salida/
 *.aux
