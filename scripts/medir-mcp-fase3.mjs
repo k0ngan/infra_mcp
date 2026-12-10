@@ -9,7 +9,6 @@ if (!Number.isSafeInteger(course_id) || course_id < 1 || !consultas.length) {
 
 const ejecutar = createHandler();
 const tiempos = [];
-const muestras = [];
 for (const tema of consultas) {
   for (let i = 0; i < 10; i += 1) {
     const inicio = performance.now();
@@ -20,12 +19,10 @@ for (const tema of consultas) {
     });
     if (result.isError) throw new Error(result.content[0].text);
     tiempos.push(performance.now() - inicio);
-    muestras.push({ consulta: tema, repeticion: i + 1, mcp_ms: tiempos.at(-1) });
   }
 }
 tiempos.sort((a, b) => a - b);
 console.log(JSON.stringify({
   muestras: tiempos.length,
   p95_mcp_ms: Number(tiempos[Math.ceil(tiempos.length * 0.95) - 1].toFixed(3)),
-  tiempos: muestras,
 }));

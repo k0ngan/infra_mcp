@@ -1,0 +1,470 @@
+{
+  "fecha_utc": "2026-12-10T05:05:22.131Z",
+  "node": "24.24.0",
+  "repeticiones": 10,
+  "p95_directo_ms": 8.944,
+  "p95_nginx_ms": 8.179,
+  "respuestas_identicas": 50,
+  "pruebas": {
+    "portada_http": 200,
+    "catalogo_recursos": 758,
+    "sql_total": 21,
+    "filtro_tipo": "Archivo",
+    "filtro_total": 17,
+    "tipo_consistente": true,
+    "pdf_http": 200,
+    "firma_pdf": true
+  },
+  "muestras": [
+    {
+      "consulta": "sql",
+      "repeticion": 1,
+      "directo_ms": 8.194143999999994,
+      "nginx_ms": 6.572928000000019,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 2,
+      "directo_ms": 7.871267999999986,
+      "nginx_ms": 9.052607999999964,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 3,
+      "directo_ms": 6.7317690000000425,
+      "nginx_ms": 5.249878000000024,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 4,
+      "directo_ms": 7.638839999999959,
+      "nginx_ms": 6.19492299999996,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 5,
+      "directo_ms": 6.135399000000007,
+      "nginx_ms": 5.0211570000000165,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 6,
+      "directo_ms": 5.893186000000014,
+      "nginx_ms": 6.165398999999979,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 7,
+      "directo_ms": 5.587753000000021,
+      "nginx_ms": 3.1401469999999563,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 8,
+      "directo_ms": 6.524587999999994,
+      "nginx_ms": 3.1245519999999942,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 9,
+      "directo_ms": 5.003284000000008,
+      "nginx_ms": 3.5839789999999994,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "sql",
+      "repeticion": 10,
+      "directo_ms": 6.691659999999956,
+      "nginx_ms": 4.542543999999964,
+      "total_directo": 21,
+      "total_nginx": 21,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 1,
+      "directo_ms": 7.090923999999973,
+      "nginx_ms": 6.744007999999951,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 2,
+      "directo_ms": 6.601643000000024,
+      "nginx_ms": 5.231155999999999,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 3,
+      "directo_ms": 7.318883999999969,
+      "nginx_ms": 5.372956999999985,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 4,
+      "directo_ms": 6.550126999999975,
+      "nginx_ms": 5.063183999999978,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 5,
+      "directo_ms": 7.038465999999971,
+      "nginx_ms": 6.049303000000009,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 6,
+      "directo_ms": 6.158971000000008,
+      "nginx_ms": 4.8493159999999875,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 7,
+      "directo_ms": 7.219758000000013,
+      "nginx_ms": 6.109224999999981,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 8,
+      "directo_ms": 8.676489000000004,
+      "nginx_ms": 5.887501999999984,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 9,
+      "directo_ms": 8.943980999999951,
+      "nginx_ms": 6.800747999999999,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 10,
+      "directo_ms": 8.918250999999998,
+      "nginx_ms": 7.699512000000027,
+      "total_directo": 121,
+      "total_nginx": 121,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 1,
+      "directo_ms": 7.531784000000016,
+      "nginx_ms": 11.487496999999962,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 2,
+      "directo_ms": 8.90003999999999,
+      "nginx_ms": 6.283628999999905,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 3,
+      "directo_ms": 7.818257000000017,
+      "nginx_ms": 5.611308000000008,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 4,
+      "directo_ms": 6.458557000000042,
+      "nginx_ms": 7.174327000000062,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 5,
+      "directo_ms": 5.907257999999956,
+      "nginx_ms": 6.298270000000002,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 6,
+      "directo_ms": 7.032369000000017,
+      "nginx_ms": 5.84777900000006,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 7,
+      "directo_ms": 5.784669000000008,
+      "nginx_ms": 5.688530000000014,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 8,
+      "directo_ms": 8.082629999999995,
+      "nginx_ms": 4.900943999999981,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 9,
+      "directo_ms": 7.800416000000041,
+      "nginx_ms": 5.7093150000000605,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "cálculo",
+      "repeticion": 10,
+      "directo_ms": 6.5199349999999185,
+      "nginx_ms": 8.178802000000019,
+      "total_directo": 80,
+      "total_nginx": 80,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 1,
+      "directo_ms": 9.633131000000049,
+      "nginx_ms": 7.175161000000003,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 2,
+      "directo_ms": 6.778752000000054,
+      "nginx_ms": 8.05788599999994,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 3,
+      "directo_ms": 6.9850459999998975,
+      "nginx_ms": 6.260450999999989,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 4,
+      "directo_ms": 6.83920999999998,
+      "nginx_ms": 6.538812999999891,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 5,
+      "directo_ms": 7.369864000000007,
+      "nginx_ms": 6.168495000000007,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 6,
+      "directo_ms": 9.180184000000054,
+      "nginx_ms": 5.510677999999984,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 7,
+      "directo_ms": 6.995503999999983,
+      "nginx_ms": 7.3223800000000665,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 8,
+      "directo_ms": 8.619777999999997,
+      "nginx_ms": 6.503390000000081,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 9,
+      "directo_ms": 8.637715999999955,
+      "nginx_ms": 7.412522999999965,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "prueba",
+      "repeticion": 10,
+      "directo_ms": 7.994719000000032,
+      "nginx_ms": 8.026419999999916,
+      "total_directo": 178,
+      "total_nginx": 178,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 1,
+      "directo_ms": 6.6355800000000045,
+      "nginx_ms": 4.946943000000033,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 2,
+      "directo_ms": 5.760232999999971,
+      "nginx_ms": 6.034396000000015,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 3,
+      "directo_ms": 6.9918740000000525,
+      "nginx_ms": 5.646306999999979,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 4,
+      "directo_ms": 5.984397999999942,
+      "nginx_ms": 5.000939000000017,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 5,
+      "directo_ms": 5.286656999999991,
+      "nginx_ms": 7.007556999999906,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 6,
+      "directo_ms": 6.760401999999999,
+      "nginx_ms": 5.3195539999999255,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 7,
+      "directo_ms": 5.799975000000018,
+      "nginx_ms": 5.632115999999996,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 8,
+      "directo_ms": 6.655942999999979,
+      "nginx_ms": 5.714328000000023,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 9,
+      "directo_ms": 5.974212999999963,
+      "nginx_ms": 4.691442000000052,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    },
+    {
+      "consulta": "laboratorio",
+      "repeticion": 10,
+      "directo_ms": 6.835889000000066,
+      "nginx_ms": 5.061511999999993,
+      "total_directo": 57,
+      "total_nginx": 57,
+      "mismo_cuerpo": true
+    }
+  ]
+}

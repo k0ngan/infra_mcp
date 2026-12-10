@@ -2,9 +2,9 @@
 
 Proyecto semestral de **INFB6074 — Infraestructura para Ciencia de Datos**, UTEM 2026-2.
 
-[Informe final](docs/informe-final.pdf) · [Presentación](docs/presentacion-final-INFB6074.pptx) · [Mediciones y reproducción](docs/fase3.md) · [Guion y ensayo de la demo](docs/demo-INFB6074.md)
+[Informe final de la biblioteca](docs/informe-final.pdf) · [Presentación](docs/presentacion-final-INFB6074.pptx) · [Guion y reproducción](docs/demo-INFB6074.md) · [Mediciones](docs/evidencias/biblioteca.json)
 
-**Autor:** Francisco Alejandro Pinto Abraham, sección 491. El proyecto sincroniza material de Canvas por usuario, genera guías PDF con citas y evalúa el costo de buscar en el material de un ramo.
+**Autor:** Francisco Alejandro Pinto Abraham, sección 491. La entrega de INFB6074 se centra en la Biblioteca Pública UTEM, su flujo de archivo y publicación y la búsqueda de material académico.
 
 [![tests](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml/badge.svg)](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml)
 
