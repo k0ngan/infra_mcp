@@ -2,9 +2,9 @@
 
 Proyecto semestral de **INFB6074 — Infraestructura para Ciencia de Datos**, UTEM 2026-2.
 
-[Informe final de la biblioteca](docs/informe-final.pdf) · [Presentación](docs/presentacion-final-INFB6074.pptx) · [Guion y reproducción](docs/demo-INFB6074.md) · [Mediciones](docs/evidencias/biblioteca.json)
+[Informe final](docs/informe-final.pdf) · [Presentación](docs/presentacion-final-INFB6074.pptx) · [Guion y reproducción](docs/demo-INFB6074.md) · [Evidencias](docs/evidencias/)
 
-**Autor:** Francisco Alejandro Pinto Abraham, sección 491. La entrega de INFB6074 se centra en la Biblioteca Pública UTEM, su flujo de archivo y publicación y la búsqueda de material académico.
+**Autor:** Francisco Alejandro Pinto Abraham, sección 491. La entrega de INFB6074 integra la Biblioteca Pública UTEM, que permite buscar y consultar recursos publicados, y la Página de Estudio, que sincroniza material privado por usuario y genera guías PDF con citas.
 
 [![tests](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml/badge.svg)](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml)
 

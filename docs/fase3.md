@@ -46,3 +46,17 @@ La tabla del índice conserva el archivo, localizador, huella del original y cor
 Se usaron cinco consultas con diez repeticiones por vía. FTS5 entrega ubicaciones en adjuntos y el MCP arma fuentes para chat y guías, con otros tipos de notas. Los tiempos miden sus interfaces y no equivalencia de resultados. El índice queda bajo la meta de 300 ms. La cobertura conserva la línea base y queda por debajo de la meta del 90 %. El chat sigue sirviendo con el MCP. Queda por medir el uso del índice durante tráfico concurrente y la trazabilidad exacta a página por cada afirmación de una guía.
 
 La configuración Docker descarga el MCP fijado por commit al clonar el repositorio. En desarrollo `PLATAFORMA_MCP_CONTEXT` puede apuntar a una copia local del conector.
+
+## Repetición del 10 de diciembre de 2026
+
+Se repitió el ensayo en Windows, con AMD Ryzen 7 5700X y 16 GiB de RAM nominales. Versiones observadas: Python 3.9.13, SQLite 3.37.2, PyArrow 21.0.0, PyMuPDF 1.26.5, Node.js 24.11.1 y Docker Compose 5.7.1. El lote y las consultas se ejecutaron en el anfitrión. Se conservó el orden de las consultas y no se controló la caché fría.
+
+| Vía | Muestras | p95 |
+| --- | ---: | ---: |
+| FTS5 | 50 | 2,104 ms |
+| Barrido en memoria | 50 | 8,640 ms |
+| MCP local | 50 | 297,849 ms |
+
+Se reprodujeron los conteos de adjuntos, citas y pasajes. El lote tardó 16,694 s y las dos construcciones coincidieron en el hash lógico. FTS5 cumplió la meta de 300 ms y la cobertura siguió en 86,96 %.
+
+Los archivos [lote-grafos.json](evidencias/lote-grafos.json) y [mcp-grafos.json](evidencias/mcp-grafos.json) contienen las salidas originales de esta repetición y sus 50 muestras por vía. Se pueden regenerar con los comandos de arriba y guardar la salida estándar en UTF-8. El corpus de Canvas, las credenciales y los artefactos con texto se mantienen en el entorno autorizado.

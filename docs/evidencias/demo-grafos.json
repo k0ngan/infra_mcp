@@ -1,0 +1,17 @@
+{
+  "inicio_utc": "2026-12-10T04:50:43.305Z",
+  "curso": 31151,
+  "sincronizacion": {
+    "ramos_sincronizados": 0,
+    "ramos_fallidos": 1,
+    "estado_http_canvas": 401
+  },
+  "guia_desde_vault": {
+    "secciones": 2,
+    "citas": 2,
+    "fuentes_con_procedencia": 2,
+    "pdf_compilado": true,
+    "modelo": "qwen3.5:4b-q4_K_M",
+    "origenes": ["modelo", "modelo"]
+  }
+}
