@@ -134,18 +134,21 @@ def medir(ramo, consultas, salida):
     assert anteriores <= nuevas
     tiempos = []
     base = []
+    muestras = []
     textos = [normalizar(f["texto"]) for f in filas]
     con_resultados = 0
     with sqlite3.connect(lote / "indice.sqlite") as db:
         for consulta in consultas:
             palabras = re.findall(r"[^\W_]+", normalizar(consulta))
-            for _ in range(10):
+            for repeticion in range(1, 11):
                 inicio = time.perf_counter()
                 resultado = buscar(db, consulta)
                 tiempos.append((time.perf_counter() - inicio) * 1000)
                 inicio = time.perf_counter()
                 [texto for texto in textos if any(palabra in texto for palabra in palabras)]
                 base.append((time.perf_counter() - inicio) * 1000)
+                muestras.append(dict(consulta=consulta, repeticion=repeticion,
+                                     fts5_ms=tiempos[-1], barrido_ms=base[-1]))
             con_resultados += bool(resultado)
     registro = {}
     for fila in filas:
@@ -160,7 +163,7 @@ def medir(ramo, consultas, salida):
                 pasajes=len(filas), pasajes_pagina_o_lamina=sum(f["lugar"].startswith(("página ", "lámina ")) for f in filas),
                 errores_extraccion=errores, reindexacion_s=segundos, indice_identico=huella == repetida,
                 consultas=len(consultas), con_resultados=con_resultados, p95_ms=p95(tiempos),
-                p95_lineal_ms=p95(base))
+                p95_lineal_ms=p95(base), muestras=muestras)
 
 
 if __name__ == "__main__":

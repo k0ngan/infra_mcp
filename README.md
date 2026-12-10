@@ -2,16 +2,16 @@
 
 Proyecto semestral de **INFB6074 — Infraestructura para Ciencia de Datos**, UTEM 2026-2.
 
-[Informe final](docs/informe-final.pdf) · [Fase 3 y reproducción de las mediciones](docs/fase3.md)
+[Informe final](docs/informe-final.pdf) · [Presentación](docs/presentacion-final-INFB6074.pptx) · [Mediciones y reproducción](docs/fase3.md) · [Guion y ensayo de la demo](docs/demo-INFB6074.md)
+
+**Autor:** Francisco Alejandro Pinto Abraham, sección 491. El proyecto sincroniza material de Canvas por usuario, genera guías PDF con citas y evalúa el costo de buscar en el material de un ramo.
 
 [![tests](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml/badge.svg)](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml)
 
 > Ese badge está en rojo y no es por las pruebas: **GitHub Actions no las está corriendo**, porque
 > la cuenta tiene un bloqueo de facturación y los trabajos no llegan a arrancar («the job was not
 > started because your account is locked due to a billing issue»). Nunca ha corrido en este repo.
-> Mientras siga así, las 201 pruebas se corren en local con `npm test` y eso es lo único que las
-> respalda. Se dice aquí porque el repositorio presume de ambiente reproducible: un badge rojo sin
-> explicación es peor que la explicación.
+> El 10 de diciembre se ejecutaron 203 pruebas en local con `npm test`, todas aprobadas.
 
 Lee Canvas con el MCP que ya está escrito, ordena el material en **un vault de Obsidian por
 usuario** y arma **guías de estudio en LaTeX que compila a PDF**. Un modelo local sobre Ollama
