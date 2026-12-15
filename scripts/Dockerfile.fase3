@@ -1,0 +1,7 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+COPY scripts/requisitos-fase3.txt .
+RUN pip install --no-cache-dir --only-binary=:all: -r requisitos-fase3.txt
+COPY scripts/fase3.py scripts/extraer-texto.py ./
+ENTRYPOINT ["python", "-B", "fase3.py", "--salida", "/salida"]

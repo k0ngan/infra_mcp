@@ -83,3 +83,12 @@ test("el formulario del composer previene el envio por defecto", () => {
   const submit = /addEventListener\("submit",[\s\S]{0,400}?\}\);/.exec(APP)?.[0];
   assert.match(submit, /preventDefault\(\)/);
 });
+
+test("el clic y Enter usan el mismo formulario sin armar guías en paralelo", () => {
+  assert.doesNotMatch(APP, /\$\("#composer-enviar"\)\.addEventListener\("click"/);
+  assert.doesNotMatch(APP, /\$\("#composer-texto"\)\.addEventListener\("keydown"/);
+  const enter = /campo\.addEventListener\("keydown", evento => \{[\s\S]*?\n  \}\);/.exec(APP)?.[0];
+  assert.match(enter, /requestSubmit\(\)/);
+  assert.doesNotMatch(enter, /armarGuia\(/);
+  assert.match(enter, /!evento\.shiftKey/);
+});

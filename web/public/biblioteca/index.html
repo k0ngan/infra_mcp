@@ -6,34 +6,36 @@
   <meta name="description" content="Busca pruebas, guías y apuntes publicados para la comunidad UTEM.">
   <title>Biblioteca UTEM</title>
   <link rel="icon" type="image/png" href="/biblioteca/logo-utem.png">
-  <link rel="stylesheet" href="/biblioteca/biblioteca.css">
-  <script src="/biblioteca/biblioteca.js" defer></script>
+  <link rel="stylesheet" href="/biblioteca/biblioteca.css?v=volver-estudio">
+  <script src="/biblioteca/biblioteca.js?v=volver-estudio" defer></script>
 </head>
 <body>
-  <header class="cabecera">
-    <div class="ancho firma">
-      <a class="identidad" href="#titulo">
-        <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="" width="52" height="52">
-        <span>Biblioteca UTEM <small>Proyecto estudiantil independiente</small></span>
-      </a>
-      <a class="aporte-link" id="enlace-aportes" href="#aportar">Iniciar sesión</a>
-    </div>
-  </header>
   <main>
     <section class="portada" aria-labelledby="titulo">
       <div class="ancho presentacion">
         <div class="presentacion-texto">
-          <h1 id="titulo">Biblioteca de conocimiento UTEM</h1>
-          <p>Hecho por un estudiante para estudiantes. Proyecto independiente, sin afiliación institucional con la UTEM.</p>
+          <a class="identidad portada-logo" href="/biblioteca/">
+            <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="Inicio de la Biblioteca UTEM" width="52" height="52">
+          </a>
+          <div>
+            <h1 id="titulo">Biblioteca de conocimiento UTEM</h1>
+            <p>Hecho por un estudiante para estudiantes. Proyecto independiente, sin afiliación institucional con la UTEM.</p>
+          </div>
         </div>
-        <div id="busqueda-general">
-          <form id="busqueda" role="search">
-            <label for="consulta" id="etiqueta-consulta">Buscar material</label>
-            <div class="campo">
-              <input id="consulta" name="q" type="search" placeholder="Ej. prueba base de datos" autocomplete="off" maxlength="180">
-              <button type="submit">Buscar</button>
-            </div>
-          </form>
+        <div class="portada-acciones">
+          <nav class="portada-enlaces" aria-label="Accesos">
+            <a class="volver-estudio" id="volver-estudio" href="/">Volver a la plataforma de estudio</a>
+            <a class="aporte-link" id="enlace-aportes" href="#aportar">Iniciar sesión</a>
+          </nav>
+          <div id="busqueda-general">
+            <form id="busqueda" role="search">
+              <label for="consulta" id="etiqueta-consulta">Buscar material</label>
+              <div class="campo">
+                <input id="consulta" name="q" type="search" placeholder="Ej. prueba base de datos" autocomplete="off" maxlength="180">
+                <button type="submit">Buscar</button>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     </section>

@@ -14,7 +14,7 @@
  *
  *   node scripts/preparar.mjs     (o: npm run preparar)
  *
- * No toca nada de lo que ya existe.
+ * Conserva las claves generadas y regenera el archivo derivado de pgAdmin.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -71,6 +71,11 @@ function secreto(nombre, bytes, para) {
 }
 
 secreto("postgres.pass", 32, "la clave de la base");
+secreto("pgadmin.pass", 32, "la clave local de pgAdmin");
+const clavePostgres = fs.readFileSync(path.join(RAIZ, "secretos", "postgres.pass"), "utf8")
+  .trimEnd().replace(/[\\:]/g, "\\$&");
+fs.writeFileSync(path.join(RAIZ, "secretos", "pgadmin.pgpass"),
+  `postgres:5432:*:plataforma:${clavePostgres}\n`, { encoding: "utf8", mode: 0o600 });
 secreto("datos-token", 32, "el token del servicio de datos");
 // Aparte del de `datos`, y no el mismo reusado: son dos servicios con alcances
 // distintos. `datos` ve hashes de contrasena; `avisos` tiene salida a Internet y

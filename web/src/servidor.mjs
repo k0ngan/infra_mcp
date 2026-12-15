@@ -277,10 +277,8 @@ const PUBLICAS = {
    * Registro propio. Crea un estudiante y lo deja adentro, con su vault vacio
    * esperando la cookie.
    *
-   * Esta abierto porque el servidor escucha en 127.0.0.1: quien puede llegar a
-   * esta pantalla ya esta sentado frente a la maquina. Si alguna vez se publica
-   * a una red, se cierra con PLATAFORMA_REGISTRO=cerrado y los usuarios los crea
-   * un administrador.
+   * La ruta del vault y el identificador se asignan en el servidor. Solo la
+   * administracion puede asociar una cuenta a un vault existente.
    */
   "POST /api/registro": async cuerpo => {
     if (/^(cerrado|no|false|0)$/i.test(process.env.PLATAFORMA_REGISTRO || "")) {
@@ -288,7 +286,8 @@ const PUBLICAS = {
         estado: 403,
       });
     }
-    const usuario = await crearUsuario({ ...cuerpo, rol: ROL_ESTUDIANTE });
+    const { nombre, correo, contrasena } = cuerpo;
+    const usuario = await crearUsuario({ nombre, correo, contrasena, rol: ROL_ESTUDIANTE });
     registrar(usuario.id, EVENTOS.ALTA, { via: "registro" });
     return { usuario: publico(usuario), _token: abrirSesion(usuario.id) };
   },
@@ -422,11 +421,12 @@ const PRIVADAS = {
       url.searchParams.get("formato") || "pdf",
     );
     const cuerpo = fs.readFileSync(archivo);
+    const disposicion = url.searchParams.get("descargar") === "1" ? "attachment" : "inline";
 
     res.writeHead(200, {
       "content-type": tipo,
       "content-length": cuerpo.length,
-      "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+      "content-disposition": `${disposicion}; filename*=UTF-8''${encodeURIComponent(nombre)}`,
       // Corto a proposito: una guia se vuelve a armar con el mismo nombre y el
       // navegador no puede quedarse mostrando la version vieja.
       "cache-control": "private, max-age=60",
@@ -558,13 +558,20 @@ const PRIVADAS = {
    */
   "POST /api/chat": async (cuerpo, _url, usuario) => {
     registrar(usuario.id, EVENTOS.CHAT);
-    return responder(usuario, {
+    const resolver = () => responder(usuario, {
       course_id: cuerpo.course_id,
       pregunta: cuerpo.pregunta,
       // Un historial que no sea arreglo se ignora: mejor responder sin memoria
       // que reventar dentro del agente por un cuerpo mal armado.
       historial: Array.isArray(cuerpo.historial) ? cuerpo.historial : [],
     });
+    if (cuerpo.segundo_plano === true) {
+      if (enCurso(usuario.id, "chat")) {
+        throw Object.assign(new Error("Todavía hay una pregunta en curso."), { estado: 409 });
+      }
+      return { trabajo: lanzar(usuario.id, "chat", resolver) };
+    }
+    return resolver();
   },
 
   // Cada quien maneja su propia cookie. Un administrador tampoco pega la de

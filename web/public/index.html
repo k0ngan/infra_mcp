@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>Plataforma de estudio UTEM</title>
   <meta name="description" content="Ordena tu material de Canvas en un vault de Obsidian y arma guias de estudio en PDF que citan tus propios apuntes.">
 
@@ -14,7 +14,7 @@
   <!-- Va embebido, no como archivo: asi no hay una peticion mas ni un 404 en
        cada carga, y se mantiene la regla de que la plataforma levanta sin red. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23021C36'/%3E%3Crect x='9' y='7' width='14' height='18' rx='2' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='2' fill='%23004E9A'/%3E%3Crect x='12' y='15' width='8' height='2' fill='%23004E9A'/%3E%3Crect x='12' y='19' width='5' height='2' fill='%237AB82F'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="estilo.css?v=20261215-historico">
 </head>
 <body>
 
@@ -65,7 +65,7 @@
           <label for="acceso-nombre">Nombre</label>
           <input id="acceso-nombre" type="text" placeholder="Javiera Rojas" autocomplete="name">
         </div>
-        <div class="campo campo-registro" hidden>
+        <div class="campo" id="campo-vault-inicial" hidden>
           <label for="acceso-vault">Vault de Obsidian (opcional)</label>
           <input id="acceso-vault" type="text" autocomplete="off" placeholder="si ya tienes uno, pega su ruta">
         </div>
@@ -103,14 +103,14 @@
     -->
     <aside class="lateral" id="lateral">
       <div class="lateral-cabecera">
+        <img class="firma-utem" src="/logo-utem.png" alt="UTEM" width="52" height="52">
         <button id="plegar" class="plegar" type="button"
                 aria-expanded="true" aria-controls="menu-lateral">
           <span aria-hidden="true">&#8801;</span>
-          <span class="solo-lectores">Mostrar u ocultar el menú</span>
+          <span class="solo-lectores">Mostrar u ocultar la barra lateral</span>
         </button>
         <div class="identidad">
-          <img class="logo-utem" src="/biblioteca/logo-utem.png" alt="" width="52" height="52">
-          <span>Plataforma de estudio <small>UTEM &middot; INFB6074</small></span>
+          <span>Plataforma de estudio</span>
         </div>
       </div>
 
@@ -128,8 +128,8 @@
       -->
       <nav class="menu" id="menu-lateral" aria-label="Secciones">
         <button class="nav-item activa" data-panel="material" aria-current="page">Material</button>
-        <button class="nav-item" data-panel="estudiar">Estudiar</button>
-        <button class="nav-item" data-panel="cuenta">Cookie de Canvas</button>
+        <button class="nav-item" data-panel="estudiar">Chat de estudio</button>
+        <button class="nav-item" data-panel="cuenta">Canvas</button>
         <button class="nav-item" data-panel="usuarios" id="nav-usuarios" hidden>Usuarios</button>
         <button class="nav-item" data-panel="adopcion" id="nav-adopcion" hidden>Adopcion</button>
         <a class="nav-item nav-externo" href="/biblioteca/">Biblioteca pública &rarr;</a>
@@ -152,32 +152,46 @@
 
       <main id="contenido" class="contenido" tabindex="-1">
 
+        <aside id="indice-ramos" class="indice-ramos" aria-label="Cursos sincronizados">
+          <div class="cabecera-ramos">
+            <h2>Mis cursos</h2>
+            <div class="acciones-ramos">
+              <button id="sincronizar" class="boton" type="button">Sincronizar</button>
+              <button id="recargar" class="boton suave" type="button">Recargar</button>
+            </div>
+          </div>
+          <label class="campo-inline">
+            <input id="descargar-archivos" type="checkbox">
+            <span>Incluir adjuntos</span>
+          </label>
+          <div id="aviso-sync" class="nota" hidden></div>
+          <div class="filtros-material">
+            <div>
+              <label for="buscar-ramo">Buscar un ramo</label>
+              <input id="buscar-ramo" class="buscador-material" type="search">
+            </div>
+            <div>
+              <label for="anio-ramos">Año</label>
+              <select id="anio-ramos"><option value="">Todos los años</option></select>
+            </div>
+          </div>
+          <div id="cursos">
+            <div id="cursos-recientes"></div>
+            <details id="cursos-historicos" class="cursos-historicos" hidden>
+              <summary>Material histórico</summary>
+              <div id="grupos-historicos"></div>
+            </details>
+          </div>
+          <p id="sin-coincidencias-ramos" class="ayuda" role="status" hidden>No hay ramos que coincidan.</p>
+          <details class="origen-material">
+            <summary>Ubicación del material</summary>
+            <p id="ruta-vault" class="mono ruta-vault"></p>
+          </details>
+        </aside>
+
         <!-- Material -->
-        <section id="panel-material" class="panel">
-          <!--
-            Dos vistas, una sola pantalla, igual que la biblioteca publica: la
-            lista de ramos, y el material de un ramo. Entrar REEMPLAZA en vez de
-            agregar abajo. Agregar abajo dejaba la grilla de nueve tarjetas
-            encima del material que se venia a ver, y habia que scrollear
-            pasando por donde ya se habia decidido no mirar.
-          -->
-          <div id="vista-cursos">
-          <h2 class="titulo-panel">Material</h2>
-          <p class="bajada">
-            Lo que está sincronizado en tu vault. Se lee del disco, así que sigue
-            acá aunque la sesión de Canvas haya vencido.
-          </p>
-          <p id="ruta-vault" class="mono ruta-vault"></p>
-
+        <section id="panel-material" class="panel" data-vista="cursos">
           <div id="aviso-material" class="nota" hidden></div>
-
-          <!--
-            Las tareas pendientes avisan aqui en vez de tener su propia pantalla.
-            Es algo que te busca, no un sitio al que ir: si no hay nada por
-            entregar, lo correcto es que no ocupe espacio, y eso un item de menu
-            no lo puede hacer. La pantalla de entrega sigue existiendo y se abre
-            desde este aviso.
-          -->
           <div id="aviso-pendientes" class="aviso-tareas" hidden>
             <div class="aviso-tareas-texto">
               <strong id="pendientes-cuantas"></strong>
@@ -186,57 +200,27 @@
             <button id="abrir-entregas" class="boton suave" type="button">Ver y entregar</button>
           </div>
 
-          <div class="card">
-            <h3>Traer mis ramos de Canvas</h3>
-            <p class="ayuda">
-              Guardar la cookie conecta la sesion, pero no mueve nada todavia.
-              Esto baja tus cursos, tareas, paginas y anuncios al vault y los deja
-              etiquetados. La primera vez demora un poco.
-            </p>
-            <div class="fila">
-              <button id="sincronizar" class="boton" type="button">Sincronizar ahora</button>
-              <label class="campo-inline">
-                <input id="descargar-archivos" type="checkbox">
-                <span>descargar tambien los adjuntos (PDF, PPTX): mucho mas lento</span>
-              </label>
-            </div>
-            <div id="aviso-sync" class="nota" hidden></div>
-          </div>
-
-          <div class="card">
-            <div class="fila reparte">
-              <h3>Cursos sincronizados</h3>
-              <button id="recargar" class="boton suave" type="button">Recargar</button>
-            </div>
-            <div id="cursos" class="rejilla"></div>
-          </div>
-
-          <!--
-            Lo que antes era la pantalla "Archivos". Era la misma pregunta que
-            esta partida en dos: arriba "qué ramos tengo" y aquí "qué tengo de
-            este ramo". Tenerlas separadas obligaba a cambiar de pantalla para
-            seguir el mismo hilo.
-          -->
-          </div><!-- /vista-cursos -->
-
-          <!--
-            El material de un ramo. Sin tarjeta que lo envuelva: cada grupo de
-            archivos ya es una, y anidarlas es lo que hacia que esto pareciera
-            una pantalla dentro de otra.
-          -->
           <div id="vista-ramo" hidden>
-            <button id="volver-cursos" class="volver-cursos" type="button">
-              &larr; Volver a mis ramos
-            </button>
+            <header class="encabezado-material">
+              <button id="volver-al-tablero" class="boton suave" type="button">← Mis cursos</button>
+              <div class="cabecera-del-ramo">
+                <h2 id="titulo-archivos" class="titulo-panel" tabindex="-1"></h2>
+                <button id="estudiar-este-ramo" class="boton suave" type="button">Chat de este ramo</button>
+              </div>
+              <p id="resumen-ramo" class="bajada"></p>
 
-            <h2 class="titulo-panel" id="titulo-archivos"></h2>
-            <p id="resumen-ramo" class="bajada"></p>
-
-            <p class="ayuda">
-              Los adjuntos marcados en ámbar existen pero el ayudante no puede
-              leerlos: les falta extraer el texto.
-            </p>
-
+              <div class="filtros-material">
+                <div>
+                  <label for="buscar-material">Buscar en este ramo</label>
+                  <input id="buscar-material" class="buscador-material" type="search" placeholder="Nombre del archivo o apunte">
+                </div>
+                <div>
+                  <label for="tipo-material">Tipo de material</label>
+                  <select id="tipo-material"><option value="">Todos los tipos</option></select>
+                </div>
+              </div>
+            </header>
+            <p id="sin-coincidencias-material" class="ayuda" role="status" hidden>No hay archivos o apuntes que coincidan.</p>
             <div id="listado-ramo"></div>
             <div id="aviso-archivos" class="nota" hidden></div>
           </div>
@@ -439,6 +423,12 @@
           supuesto: 10 de los 27 eventos registrados son chat.mensaje.
         -->
         <section id="panel-estudiar" class="panel" hidden>
+          <header class="encabezado-estudio">
+            <h2 class="titulo-panel">Chat de estudio</h2>
+            <div class="contexto-estudio">
+              <p id="titulo-ramo-estudio" class="titulo-ramo"></p>
+            </div>
+          </header>
           <div class="estudiar">
 
             <header class="estudiar-cabecera">
@@ -461,17 +451,16 @@
                 <div id="chat-vacio" class="vacio-estudiar">
                   <h2>Pregúntale a tus ramos</h2>
                   <p>
-                    Busca en el material que tienes sincronizado y responde con
-                    eso. Si algo no está en tus apuntes te lo dice, en vez de
-                    inventarlo.
+                    Elige un ramo con el botón + o abre su chat desde Mis cursos.
                   </p>
                 </div>
                 <div id="conversacion" class="conversacion"></div>
               </div>
 
               <div id="vista-guia" class="vista-estudiar" hidden>
+                <div id="resultado-guia" class="resultado-guia" aria-live="polite" hidden></div>
                 <div class="fila reparte">
-                  <h2 class="titulo-panel">Guías ya armadas</h2>
+                  <h2 class="titulo-guias">Guías ya armadas</h2>
                   <button id="recargar-guias" class="boton suave" type="button">Recargar</button>
                 </div>
                 <p class="bajada">
@@ -487,11 +476,9 @@
             <!-- El composer. Fijo abajo, como corresponde a algo donde se
                  escribe: el contenido sube y la mano se queda en el mismo sitio. -->
             <div class="composer-zona">
+              <div id="aviso-composer" class="nota" hidden></div>
+              <p id="pie-composer" class="pie-composer"></p>
               <div class="composer-chips">
-                <button id="chip-ramo" class="chip" type="button" aria-haspopup="dialog"
-                        aria-expanded="false" aria-controls="menu-composer">
-                  <span id="chip-ramo-texto">elige un ramo</span>
-                </button>
                 <button id="chip-sesion" class="chip chip-aviso" type="button" hidden></button>
               </div>
 
@@ -504,65 +491,55 @@
                 </button>
 
                 <textarea id="composer-texto" class="composer-texto" rows="1"
-                          placeholder="¿Qué entra en la prueba 2?"
+                          placeholder="¿Qué quieres repasar?"
                           aria-label="Tu pregunta o el tema de la guía"></textarea>
 
                 <button id="composer-enviar" class="composer-enviar" type="submit" title="Enviar">
-                  <span aria-hidden="true">↑</span>
-                  <span class="solo-lectores">Enviar</span>
+                  Enviar
                 </button>
               </form>
 
-              <div id="aviso-composer" class="nota" hidden></div>
-              <p id="pie-composer" class="pie-composer"></p>
-            </div>
-
-            <!--
-              El menu del `+`. Aqui vive todo lo que antes eran ocho campos
-              sueltos en un formulario: el ramo, y los datos de la prueba que
-              solo sirven para la portada de la guia. Estan aqui y no en la barra
-              porque se tocan una vez y despues estorban.
-            -->
-            <div id="menu-composer" class="menu-composer" role="dialog"
-                 aria-label="Ramo y opciones de la guía" hidden>
-              <div class="menu-composer-grupo">
-                <label for="ramo-activo">Ramo</label>
-                <select id="ramo-activo"></select>
-                <p class="ayuda">
-                  Si está vacío, primero sincroniza tus ramos en Material.
-                </p>
-              </div>
-
-              <div class="menu-composer-grupo" id="opciones-de-guia" hidden>
-                <label class="campo-inline">
-                  <input id="guia-sin-modelo" type="checkbox">
-                  <span>solo extractos literales de mi material, sin redactar</span>
-                </label>
-
-                <p class="menu-composer-titulo">Para la portada, si es para una prueba</p>
-                <div class="campo ancho">
-                  <label for="guia-titulo">Título</label>
-                  <input id="guia-titulo" type="text" placeholder="se arma solo con el tema y la fecha">
+              <div id="menu-composer" class="menu-composer" role="dialog"
+                   aria-label="Ramo y opciones de la guía" hidden>
+                <div class="menu-composer-grupo">
+                  <label for="ramo-activo">Ramo</label>
+                  <select id="ramo-activo"></select>
+                  <p class="ayuda">
+                    Si está vacío, primero sincroniza tus ramos en Material.
+                  </p>
                 </div>
-                <div class="fila">
-                  <div class="campo corto">
-                    <label for="guia-fecha">Fecha</label>
-                    <input id="guia-fecha" type="date">
+
+                <div class="menu-composer-grupo" id="opciones-de-guia" hidden>
+                  <label class="campo-inline">
+                    <input id="guia-sin-modelo" type="checkbox">
+                    <span>solo extractos literales de mi material, sin redactar</span>
+                  </label>
+
+                  <p class="menu-composer-titulo">Para la portada, si es para una prueba</p>
+                  <div class="campo ancho">
+                    <label for="guia-titulo">Título</label>
+                    <input id="guia-titulo" type="text" placeholder="se arma solo con el tema y la fecha">
                   </div>
-                  <div class="campo minimo">
-                    <label for="guia-hora">Hora</label>
-                    <input id="guia-hora" type="text" placeholder="18:00">
-                  </div>
-                  <div class="campo corto">
-                    <label for="guia-sala">Sala</label>
-                    <input id="guia-sala" type="text" placeholder="M1-307">
+                  <div class="fila">
+                    <div class="campo corto">
+                      <label for="guia-fecha">Fecha</label>
+                      <input id="guia-fecha" type="date">
+                    </div>
+                    <div class="campo minimo">
+                      <label for="guia-hora">Hora</label>
+                      <input id="guia-hora" type="text" placeholder="18:00">
+                    </div>
+                    <div class="campo corto">
+                      <label for="guia-sala">Sala</label>
+                      <input id="guia-sala" type="text" placeholder="M1-307">
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div class="menu-composer-pie">
-                <button id="limpiar-chat" class="boton suave" type="button">Empezar de nuevo</button>
-                <button id="cerrar-menu-composer" class="boton suave" type="button">Listo</button>
+                <div class="menu-composer-pie">
+                  <button id="limpiar-chat" class="boton suave" type="button">Empezar de nuevo</button>
+                  <button id="cerrar-menu-composer" class="boton suave" type="button">Listo</button>
+                </div>
               </div>
             </div>
 
@@ -576,6 +553,6 @@
 
   <p id="anuncio" class="solo-lectores" role="status" aria-live="polite"></p>
 
-  <script src="app.js" type="module"></script>
+  <script src="app.js?v=20261215-registro" type="module"></script>
 </body>
 </html>

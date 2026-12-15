@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   MINIMO_PROSA,
   armarEsqueleto,
+  generarGuia,
   limpiarProsa,
   nombreDeGuia,
   redactarSecciones,
@@ -36,6 +37,68 @@ const MATERIAL = [
   fuente("archivo:512100", "archivo", "512100 - escaneado.pdf", ""),
   fuente("pagina:7", "pagina", "7 - Bienvenida"),
 ];
+
+test("una guía para la última prueba usa el aviso más reciente y busca su temario", async () => {
+  const consultas = [];
+  const avisoAnterior = {
+    ...fuente("anuncio:2", "anuncio", "2 - Prueba 2", "Temario: circuitos."),
+    updated_at: "2026-11-01",
+  };
+  const aviso = {
+    ...fuente("anuncio:3", "anuncio", "3 - Prueba 3", "Los contenidos a evaluar son:\nInducción magnética.\n\nSaludos."),
+    updated_at: "2026-12-01",
+  };
+  const archivo = fuente("archivo:8", "archivo", "8 - Inducción", "La inducción magnética produce una fem.");
+  const fueraDeTema = fuente("archivo:9", "archivo", "9 - Electrostática", "Inducción de carga en un campo eléctrico.");
+  const finDePrueba = new Error("guía lista para escribir");
+  const usuario = {
+    async handler({ params: { name, arguments: args } }) {
+      if (name === "canvas_write_study_guide") {
+        assert.equal(args.tema, "Prueba 3");
+        assert.deepEqual(args.secciones.flatMap(seccion => seccion.fuentes), ["anuncio:3", "archivo:8"]);
+        throw finDePrueba;
+      }
+      consultas.push(args.tema);
+      return { result: { structuredContent: { fuentes: args.tema ? [fueraDeTema, archivo] : [avisoAnterior, aviso] } } };
+    },
+  };
+  for (const tema of ["dame una guia de estudio para la ultima prueba", "haz una guia de la prueba 3"]) {
+    consultas.length = 0;
+    await assert.rejects(generarGuia(usuario, {
+      course_id: 1,
+      tema,
+      sin_modelo: true,
+    }), error => error === finDePrueba);
+    assert.deepEqual(consultas, [undefined, "induccion magnetica"]);
+  }
+});
+
+test("si el control solo se menciona en una presentación, arma un repaso de su unidad", async () => {
+  const portada = {
+    ...fuente("archivo:15", "archivo", "15 - Clase 3.pptx", "[Lamina 1]\r\nUnidad 3: Visualización Geoespacial\r\n"),
+    file_id: 15,
+  };
+  const aviso = { ...portada, pasajes: ["[Lamina 35]\nControl Proxima Clase"] };
+  const material = { ...portada, pasajes: ["La visualización geoespacial permite representar campos continuos."] };
+  const finDePrueba = new Error("repaso listo para escribir");
+  const usuario = {
+    async handler({ params: { name, arguments: args } }) {
+      if (name === "canvas_write_study_guide") {
+        assert.equal(args.tema, "Repaso de Visualización Geoespacial");
+        assert.deepEqual(args.secciones.flatMap(seccion => seccion.fuentes), ["archivo:15"]);
+        assert.equal(args.fecha_prueba, undefined);
+        throw finDePrueba;
+      }
+      const fuentes = args.tipos?.includes("anuncio") ? []
+        : args.tipos?.length === 1 ? [aviso]
+        : args.tema ? [material] : [portada];
+      return { result: { structuredContent: { fuentes } } };
+    },
+  };
+  await assert.rejects(generarGuia(usuario, {
+    course_id: 1, tema: "dame una guia de estudio para la ultima prueba", sin_modelo: true,
+  }), error => error === finDePrueba);
+});
 
 /* ───────── armarEsqueleto ───────── */
 

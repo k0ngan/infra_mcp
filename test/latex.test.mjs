@@ -26,6 +26,15 @@ import {
 
 /* ───────── escaparLatex ───────── */
 
+test("compone fórmulas simples y escapa instrucciones TeX ajenas a la matemática", () => {
+  const formula = String.raw`$\frac{\partial z}{\partial x}$`;
+  assert.equal(cuerpoALatex(formula), String.raw`\(\frac{\partial z}{\partial x}\)`);
+  assert.equal(cuerpoALatex(formula, { formulas: false }), escaparLatex(formula));
+  for (const entrada of [String.raw`$\input{archivo}$`, "$^^5cinput{archivo}$"]) {
+    assert.equal(cuerpoALatex(entrada), escaparLatex(entrada));
+  }
+});
+
 test("un caracter de control no tumba el PDF entero", () => {
   /*
    * Estaban por debajo del tope seguro, asi que pasaban enteros. Mientras las
@@ -131,6 +140,21 @@ test("los parrafos se separan y las vinetas se agrupan en un itemize", () => {
 
 test("el cuerpo tambien se escapa", () => {
   assert.match(cuerpoALatex("el 50% de los casos"), /50\\%/);
+});
+
+test("compone ecuaciones en bloque y vectores en línea sin ejecutar comandos de texto", () => {
+  const texto = [
+    String.raw`La fuerza \(\vec{F}\) se obtiene así:`,
+    "$$",
+    String.raw`\vec{F} = q\,\vec{v}\times\vec{B}`,
+    "$$",
+    String.raw`La base es $\hat{\imath},\hat{\jmath},\hat{k}$. No procesa $\input{otro}$.`,
+  ].join("\n");
+  const tex = cuerpoALatex(texto);
+  assert.ok(tex.includes(String.raw`\[\vec{F} = q\,\vec{v}\times\vec{B}\]`));
+  assert.ok(tex.includes(String.raw`\(\hat{\imath},\hat{\jmath},\hat{k}\)`));
+  assert.ok(tex.includes(String.raw`\(\vec{F}\)`));
+  assert.ok(tex.includes(String.raw`\textbackslash{}input`));
 });
 
 test("una vineta que empieza con corchete no se come el texto como etiqueta", () => {

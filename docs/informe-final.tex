@@ -32,7 +32,7 @@
 \section{Resumen}
 La entrega integra dos servicios para el material académico de la UTEM. La Biblioteca Pública UTEM conserva y publica recursos autorizados para búsqueda, filtros y vistas previas. La Página de Estudio sincroniza material en un espacio privado por usuario y genera guías PDF con citas. Ambas usan infraestructura Docker y componentes de persistencia y acceso a Canvas. La publicación tiene un flujo de autorización propio.
 
-El catálogo público observado tenía 758 recursos. En la prueba local, las 50 respuestas por Nginx coincidieron con las de la ruta directa y su p95 fue de 8,179 ms. En el ramo de Grafos de la Página de Estudio, la prueba del índice derivado obtuvo 2,104 ms de p95 con FTS5 y preservó 120 de 138 adjuntos citables (86,96\,\%). El servicio generó una guía con dos citas desde el vault existente. La sincronización en vivo devolvió 401.
+El catálogo público observado tenía 758 recursos. En la prueba local, las 50 respuestas por Nginx coincidieron con las de la ruta directa y su p95 fue de 8,179 ms. En el ramo de Grafos de la Página de Estudio, la prueba del índice en PostgreSQL obtuvo 15,271 ms de p95 y preservó 120 de 138 adjuntos citables (86,96\,\%). El servicio generó una guía con dos citas desde el vault existente. La sincronización en vivo devolvió 401.
 
 \section{Problema, objetivos y alcance}
 Los recursos de una asignatura quedan repartidos entre archivos, anuncios, tareas y semestres. La biblioteca facilita encontrar y consultar recursos publicados. La página de estudio permite aprovechar el material al que cada estudiante tiene acceso y comprobar qué fuentes se usaron en su guía.
@@ -147,7 +147,7 @@ RN2 & Medir 50 consultas vía Nginx. & p95 inferior a 300 ms. & 8,179 ms. Cumpli
 E1 & Sincronizar material de un ramo en su vault. & La sincronización registra el ramo y el material queda disponible para lectura. \\
 E2 & Generar una guía PDF con fuentes. & El PDF compila y las citas escogidas pertenecen al material usado. \\
 E3 & Conservar el origen al reconstruir el corpus. & Cada pasaje conserva archivo, cita, huella, corrida y localizador disponible. \\
-E4 & Consultar el índice local con latencia acotada. & p95 FTS5 inferior a 300 ms en el escenario definido. \\
+E4 & Consultar el índice local con latencia acotada. & p95 del índice PostgreSQL inferior a 300 ms en el escenario definido. \\
 E5 & Conservar la cobertura citable. & Mantener los 120 identificadores previos y alcanzar el 90\,\% del corpus. \\
 \bottomrule
 \end{tabularx}
@@ -161,28 +161,28 @@ E5 & Conservar la cobertura citable. & Mantener los 120 identificadores previos 
 \fbox{Estudiante} $\xrightarrow{\mathrm{HTTP}}$ \fbox{Web Node.js} $\xrightarrow{\mathrm{MCP}}$ \fbox{Conector Canvas} $\xrightarrow{\mathrm{HTTPS}}$ \fbox{Canvas UTEM}\\[9pt]
 Web $\xrightarrow{\mathrm{HTTP\ interno}}$ Servicio Python $\longrightarrow$ PostgreSQL 16\\[5pt]
 Web $\xrightarrow{\mathrm{API\ de\ inferencia}}$ Becrux por Tailscale / Ollama según configuración\\[5pt]
-Conector $\longrightarrow$ Vault por usuario $\longrightarrow$ lote Python $\longrightarrow$ Parquet + SQLite FTS5\\[5pt]
+Conector $\longrightarrow$ Vault por usuario $\longrightarrow$ lote Python $\longrightarrow$ Parquet + PostgreSQL\\[5pt]
 Web $\longrightarrow$ fuentes y citas $\longrightarrow$ LaTeX $\longrightarrow$ PDF
 \caption{Flujo implementado y proceso experimental local. Fuente: elaboración propia sobre \texttt{docker-compose.yml} y \texttt{docs/fase3.md}.}
 \end{figure}
 
-Compose separa los servicios y monta en la web los vaults y las credenciales del entorno. La capa de datos se comunica por una red interna y PostgreSQL mantiene un volumen persistente. En el escenario local, la web se publica en \texttt{127.0.0.1:8080}. El índice FTS5 es un artefacto derivado del lote. El chat y las guías recuperan fuentes mediante el MCP.
+Compose separa los servicios y monta en la web los vaults y las credenciales del entorno. La capa de datos se comunica por una red interna y PostgreSQL mantiene un volumen persistente. En el escenario local, la web se publica en \texttt{127.0.0.1:8080}. El lote almacena su índice experimental en \path{estudio.pasajes}. pgAdmin permite administrar los esquemas mediante un puerto local. El chat y las guías recuperan fuentes mediante el MCP.
 
-El lote extrae texto de PDF, presentaciones y otros adjuntos soportados, escribe Parquet por ramo y mes UTC de modificación y construye FTS5. El índice conserva cita de Canvas, nombre de archivo, huella SHA-256, corrida y localizador. La aplicación valida las citas antes de compilar. Cuando hay varias ubicaciones, indica su cantidad en el PDF y devuelve el detalle con el resultado. Si falla la redacción por modelo, la guía admite extractos literales.
+El lote extrae texto de PDF, presentaciones y otros adjuntos soportados, escribe Parquet por ramo y mes UTC de modificación y construye el índice PostgreSQL con \texttt{tsvector} y GIN. El índice conserva cita de Canvas, nombre de archivo, huella SHA-256, corrida y localizador. La aplicación valida las citas antes de compilar. Cuando hay varias ubicaciones, indica su cantidad en el PDF y devuelve el detalle con el resultado. Si falla la redacción por modelo, la guía admite extractos literales.
 
 \begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
 \toprule Decisión & Razón & Alternativa y límite \\
 \midrule
 Compose y MCP fijado & Reúnen las dependencias y permiten repetir el despliegue en un anfitrión. & Instalar servicios a mano reduce capas, pero dificulta replicar versiones. \\
 Parquet particionado & Conserva campos tipados para inspección y reprocesamiento por ramo y mes. & Archivos JSON son sencillos de leer. El índice sigue siendo necesario para medir búsqueda de texto. \\
-SQLite FTS5 & Permite medir consultas sobre pasajes con un índice local regenerable. & El barrido usa menos infraestructura, pero recorre todo el corpus en cada consulta. \\
+PostgreSQL FTS & Permite consultar pasajes por vault, ramo y corrida con un índice regenerable. & El barrido usa menos infraestructura, pero recorre todo el corpus en cada consulta. \\
 Inferencia por API & Desacopla la web del modelo y permite continuar con extractos si falla. & Ollama local reduce dependencia de red y requiere recursos para alojar el modelo. \\
 \bottomrule
 \end{tabularx}
 
 \clearpage
 \subsection{Metodología experimental}
-\textbf{Pregunta.} ¿Qué latencia alcanza FTS5 en consultas sobre un corpus fijo y qué proporción de adjuntos conserva una referencia citable al reconstruirlo?
+\textbf{Pregunta.} ¿Qué latencia alcanza PostgreSQL en consultas sobre un corpus fijo y qué proporción de adjuntos conserva una referencia citable al reconstruirlo?
 
 \textbf{Entorno de la repetición.} Windows, AMD Ryzen 7 5700X (8 núcleos, 16 hilos), 16 GiB de RAM nominales, Python 3.9.13, PyArrow 21.0.0, PyMuPDF 1.26.5, SQLite 3.37.2 con FTS5 y Node.js 24.11.1. El ensayo de búsqueda se ejecutó localmente. La GPU queda fuera de la medición.
 
@@ -204,20 +204,20 @@ Cobertura citable después del lote & 138 & 86,96 & 86,96 & \% \\
 Extracción, exportación e indexación & 1 & 11,412 & 16,694 & s \\
 \bottomrule
 \end{tabularx}
-\caption{Serie histórica de la Página de Estudio y repetición con muestras originales.}
+\caption{Serie histórica de la Página de Estudio con SQLite FTS5 y muestras originales.}
 \end{table}
 
 \begin{figure}[h]
 \centering
 \begin{tabular}{@{}lrp{.48\linewidth}@{}}
-FTS5 & 2,104 ms & \textcolor{petroleo}{\rule{2pt}{8pt}}\\
-Barrido & 8,640 ms & \textcolor{petroleo}{\rule{6pt}{8pt}}\\
-MCP local & 297,849 ms & \textcolor{petroleo}{\rule{185pt}{8pt}}\\
+PostgreSQL & 15,271 ms & \textcolor{petroleo}{\rule{175pt}{8pt}}\\
+Barrido & 10,938 ms & \textcolor{petroleo}{\rule{125.35pt}{8pt}}\\
+
 \end{tabular}
-\caption{Latencia p95 de la repetición del 10 de diciembre. Longitudes proporcionales al valor, con un mínimo visible de 2 pt.}
+\caption{Latencia p95 en la corrida de Grafos con PostgreSQL 16, con 50 muestras por vía.}
 \end{figure}
 
-Los cinco términos devolvieron resultados en FTS5. El lote produjo 5.456 pasajes, 5.424 con página o lámina, y conservó los 120 identificadores previos. La reconstrucción produjo el mismo hash lógico. FTS5 limita la respuesta a diez pasajes, el barrido encuentra coincidencias por subcadena y el MCP también consulta notas y arma fuentes. Las latencias describen interfaces con trabajo distinto. Una razón de tiempos entre ellas no representa aceleración de la misma tarea.
+En la ejecución con PostgreSQL 16 y Python 3.13 sobre Docker, los cinco términos devolvieron resultados. La extracción, exportación e indexación verificadas tardaron 53,644 s. El lote produjo 5.456 pasajes, 5.424 con página o lámina, y conservó los 120 identificadores previos. La reconstrucción produjo el mismo hash lógico. PostgreSQL limita la respuesta a diez pasajes, el barrido encuentra coincidencias por subcadena y el MCP también consulta notas y arma fuentes. Las latencias describen interfaces con trabajo distinto. Una razón de tiempos entre ellas no representa aceleración de la misma tarea.
 
 \clearpage
 \subsection{Matriz de validación funcional}
@@ -228,7 +228,7 @@ Los cinco términos devolvieron resultados en FTS5. El lote produjo 5.456 pasaje
 E1 & Sincronizar el ramo y consultar el corpus local. & Material actualizado en el vault. & Canvas devolvió 401. El vault previo sirvió 138 adjuntos y 50 consultas MCP. Parcial. & Registros de lote, MCP y demo. \\
 E2 & Generar una guía en el servicio web y validar citas y compilación. & PDF válido con citas del material. & Dos secciones, dos citas y PDF compilado. Cumplido en el vault existente. & \texttt{demo-grafos.json} y pruebas automatizadas. \\
 E3 & Reconstruir dos veces y comparar registros. & Misma huella lógica y origen conservado. & Huella idéntica y 5.424 localizadores de página o lámina. Cumplido. & \texttt{lote-grafos.json}. \\
-E4 & Medir 5 consultas $\times$ 10 repeticiones. & p95 menor a 300 ms. & 2,104 ms. Cumplido. & \texttt{lote-grafos.json}. \\
+E4 & Medir 5 consultas $\times$ 10 repeticiones. & p95 menor a 300 ms. & 15,271 ms. Cumplido. & \path{estudio-postgres.json}. \\
 E5 & Contar las citas únicas antes y después. & Mantener la línea base y llegar al 90\,\%. & 120 de 138 (86,96\,\%). Parcial. & \texttt{lote-grafos.json}. \\
 \bottomrule
 \end{tabularx}

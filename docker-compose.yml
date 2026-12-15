@@ -157,9 +157,43 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # El unico servicio que habla SQL. Existe para que Node no tenga que hacerlo y
-  # conserve su promesa de una sola dependencia de npm; el por que largo esta en
-  # datos/Dockerfile.
+  pgadmin:
+    profiles: ["admin"]
+    image: dpage/pgadmin4:9.19
+    networks: [datos-red, pgadmin-acceso]
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@utem.cl
+      PGADMIN_DEFAULT_PASSWORD_FILE: /run/secrets/pgadmin
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGPASS_FILE: /run/secrets/pgpass
+    volumes:
+      - datos-pgadmin:/var/lib/pgadmin
+      - ./datos/pgadmin-servers.json:/pgadmin4/servers.json:ro
+      - ./secretos/pgadmin.pass:/run/secrets/pgadmin:ro
+      - ./secretos/pgadmin.pgpass:/run/secrets/pgpass:ro
+    restart: unless-stopped
+
+  estudio-indice:
+    profiles: ["estudio"]
+    build:
+      context: .
+      dockerfile: scripts/Dockerfile.fase3
+    networks: [datos-red]
+    depends_on:
+      datos: { condition: service_healthy }
+    environment:
+      DATOS_DSN: "host=postgres dbname=plataforma user=plataforma"
+      DATOS_CLAVE_ARCHIVO: /run/secrets/postgres
+    volumes:
+      - ./vaults:/vaults
+      - ./salida/estudio:/salida
+      - ./secretos/postgres.pass:/run/secrets/postgres:ro
+
+  # La web usa HTTP para acceder al servicio de datos.
   datos:
     build: ./datos
     # python -B igual que biblioteca-busqueda: sin __pycache__, que es lo que
@@ -407,6 +441,7 @@ volumes:
   # semantica de fsync que un bind mount de Windows no da bien. `down` no lo
   # borra; `down -v` si, y por eso ese comando no se usa aqui.
   datos-postgres:
+  datos-pgadmin:
 
 networks:
   tunel-red:
@@ -414,6 +449,7 @@ networks:
     name: proyecto-semestral_tunel-red
   biblioteca-red:
   biblioteca-aportes-red:
+  pgadmin-acceso:
   # Solo `web` y `ollama`. No va `internal: true`: Ollama necesita salida para que
   # `ollama pull` siga funcionando desde dentro del contenedor.
   modelo-red:

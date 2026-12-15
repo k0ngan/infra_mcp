@@ -4,31 +4,33 @@ La plataforma de estudio sincroniza Canvas por usuario, busca en el vault y reda
 
 ## Reproducir la medición
 
-Desde la raíz, con Python 3.9 o superior, SQLite con FTS5 y un vault sincronizado:
+Desde la raíz, con Docker Compose, el servicio de datos operativo y un vault sincronizado:
 
 ```powershell
-python -m pip install -r scripts/requisitos-fase3.txt
 $consultas = @('automata finito', 'gramatica', 'expresion regular', 'lenguaje formal', 'grafos')
-python scripts/fase3.py $ramo --salida 'C:/Temp/infra-fase3' --consulta $consultas[0] --consulta $consultas[1] --consulta $consultas[2] --consulta $consultas[3] --consulta $consultas[4]
+$ramoContenedor = '/vaults/usuario/Canvas/semestre/31151-nombre-del-ramo'
+docker compose --profile estudio run --rm --build estudio-indice $ramoContenedor --ambito usuario --consulta $consultas[0] --consulta $consultas[1] --consulta $consultas[2] --consulta $consultas[3] --consulta $consultas[4]
 $env:CANVAS_BASE_URL = 'https://utem.instructure.com'
 $env:CANVAS_VAULT_DIR = $vault
 npm ci
 node scripts/medir-mcp-fase3.mjs 31151 @consultas
 ```
 
-Define `$ramo` como la ruta a la carpeta del ramo con `Descargas` y `$vault` como la raíz del vault de esa persona. Usa una carpeta de salida privada y corta en Windows. No subas el corpus, el índice ni el registro de procedencia a GitHub. El lote se identifica por su huella y contiene `parquet/curso=…/mes=…` e `indice.sqlite`. El mes corresponde a la modificación del archivo descargado, en UTC. El índice es un artefacto derivado local. PostgreSQL sigue almacenando usuarios, sesiones y el índice de la biblioteca pública.
+Usa la ruta del ramo dentro de `/vaults`, con su carpeta `Descargas`, y el identificador estable del vault como `--ambito`. Para medir el MCP desde el anfitrión, define `$vault` como la raíz de ese mismo vault. El lote deja Parquet en `salida/estudio` y registra sus pasajes en `estudio.pasajes` de PostgreSQL, con un índice GIN sobre `tsvector`. Cada consulta se acota al vault, ramo y corrida. El mes corresponde a la modificación del adjunto en UTC. El corpus, el Parquet y el registro de procedencia se mantienen en el entorno privado.
 
 ```sql
 SELECT cita, archivo, lugar, corrida
-FROM pasajes
-WHERE pasajes MATCH 'automata OR finito'
-ORDER BY rank, rowid
+FROM estudio.pasajes
+CROSS JOIN to_tsquery('simple', 'automata | finito') AS consulta
+WHERE ambito = 'usuario' AND curso = 31151 AND corrida = '<huella de la corrida>'
+  AND vector @@ consulta
+ORDER BY ts_rank_cd(vector, consulta) DESC, posicion
 LIMIT 10;
 ```
 
 La tabla del índice conserva el archivo, localizador, huella del original y corrida de extracción por pasaje. PDF y PPTX conservan páginas y láminas. DOCX y texto plano se identifican por documento. Si queda solo el texto extraído previamente, se marca que carece de numeración. La guía lee el registro de su propio ramo y conserva la cita de Canvas, la corrida y las ubicaciones disponibles. Cuando una fuente tiene varias ubicaciones, el PDF indica su número y el resultado del trabajo devuelve la lista. Una cita a un documento completo no permite afirmar qué página respalda cada frase de la guía.
 
-## Evidencia de la corrida de Grafos
+## Corridas históricas de Grafos con SQLite FTS5
 
 | Medida | Resultado |
 | --- | ---: |
@@ -59,4 +61,8 @@ Se repitió el ensayo en Windows, con AMD Ryzen 7 5700X y 16 GiB de RAM nominale
 
 Se reprodujeron los conteos de adjuntos, citas y pasajes. El lote tardó 16,694 s y las dos construcciones coincidieron en el hash lógico. FTS5 cumplió la meta de 300 ms y la cobertura siguió en 86,96 %.
 
-Los archivos [lote-grafos.json](evidencias/lote-grafos.json) y [mcp-grafos.json](evidencias/mcp-grafos.json) contienen las salidas originales de esta repetición y sus 50 muestras por vía. Se pueden regenerar con los comandos de arriba y guardar la salida estándar en UTF-8. El corpus de Canvas, las credenciales y los artefactos con texto se mantienen en el entorno autorizado.
+Los archivos [lote-grafos.json](evidencias/lote-grafos.json) y [mcp-grafos.json](evidencias/mcp-grafos.json) contienen las salidas originales de esta repetición y sus 50 muestras por vía. Para repetir la versión histórica de SQLite, usar el código del commit `5898478`.
+
+## Corrida de Grafos en PostgreSQL 16
+
+El lote en Docker preservó **120 de 138 adjuntos citables** y almacenó **5.456 pasajes**, de los que 5.424 tienen página o lámina. Las cinco consultas devolvieron resultados. El p95 de PostgreSQL fue **15,271 ms** y el barrido en memoria registró **10,938 ms**. La construcción indexada tardó **53,644 s**, incluida la extracción, exportación e inserción verificada en PostgreSQL. La segunda lectura y reconstrucción de Parquet coincidió con el hash lógico leído de la base. El [registro original](evidencias/estudio-postgres.json) contiene las 50 muestras por vía. Esta ejecución usa Docker y una conexión SQL por red interna. Las latencias históricas de FTS5 se preservan con sus condiciones de medición.

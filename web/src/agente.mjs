@@ -239,6 +239,9 @@ const PERFILES = {
    * inventa mas que los gemma y deshace cifras en palabras. */
   "qwen3.5:4b": { ...PERFIL_GENERICO, espera: 120_000, plazo: 600_000, razona: true, herramientas: true },
 
+  // Becrux cuenta el razonamiento dentro del límite de la respuesta.
+  "qwen4-rapido": { ...PERFIL_GENERICO, tokensProsa: 2800 },
+
   /* 6,1 GiB. Se derrama a la CPU (84% en VRAM) y por eso tarda 7,7 s por
    * seccion, sin ganar nada a cambio: 94,3. Esta por completitud. */
   "qwen3.5:9b": {
@@ -981,6 +984,7 @@ async function invocarRemoto(mensajes, { tokens, temperatura, espera }) {
   return {
     content: salida?.content,
     thinking: salida?.reasoning_content || salida?.reasoning,
+    truncada: datos?.choices?.[0]?.finish_reason === "length",
   };
 }
 
@@ -1036,11 +1040,12 @@ async function invocar(mensajes, {
   }
 
   const datos = await respuesta.json();
-  return datos?.message || {};
+  return { ...datos?.message, truncada: datos?.done_reason === "length" };
 }
 
 async function preguntarAlModelo(mensajes, opciones = {}) {
   const mensaje = await invocar(mensajes, opciones);
+  if (opciones.completa && mensaje.truncada) throw fallo("La sección quedó truncada.", 422);
   const texto = sinRazonamiento(mensaje.content);
   if (!texto) {
     // Distinguir las dos causas, porque el remedio es distinto: si lo unico que
@@ -1602,10 +1607,37 @@ const recortar = (texto, tope = 400) => {
  * @param {object} usuario   usuario de la sesion, con su handler del MCP
  * @param {object} consulta  { course_id, pregunta, historial }
  */
+async function encontrarPauta(usuario, courseId, pregunta) {
+  const numero = /\b(?:prueba|certamen|control|examen)\s*(?:n[°º.]?\s*)?(\d+)\b/i.exec(pregunta);
+  if (!numero || !/\bpauta\b/i.test(pregunta) ||
+      !/\b(?:hay|subieron|publicaron|enlace|donde|dónde|archivo)\b/i.test(pregunta)) return null;
+
+  const { contenidoDelRamo } = await import("./vault.mjs");
+  const ramo = await contenidoDelRamo(usuario, courseId);
+  const patron = new RegExp(`\\b${numero[0].match(/^\w+/)[0]}\\s*${numero[1]}\\b`, "i");
+  const pautas = ramo.grupos.flatMap(grupo => grupo.tipo === "archivo" ? grupo.items : [])
+    .filter(f => f.id && /\bpauta\b/i.test(f.titulo.replace(/_/g, " ")) &&
+      patron.test(f.titulo.replace(/[_-]/g, " ")));
+  if (!pautas.length) return null;
+
+  const citas = pautas.map(f => ({ cita: `archivo:${f.id}`, titulo: f.titulo, tipo: "archivo" }));
+  return {
+    respuesta: `Sí. En el material sincronizado encontré ${pautas.length === 1 ? "esta pauta" : "estas pautas"}:\n\n` +
+      citas.map(f => `- ${f.titulo} (${f.cita})`).join("\n"),
+    citas,
+    pasos: [{ paso: "codigo", nota: "búsqueda por nombre en los archivos del ramo", fuentes: citas.length }],
+    sin_material: false,
+    modelo: null,
+    excluidas: [],
+  };
+}
+
 export async function responder(usuario, { course_id, pregunta, historial = [] } = {}) {
   const texto = String(pregunta || "").trim();
   if (!texto) throw fallo("Falta la pregunta.", 400);
   if (!Number.isInteger(course_id)) throw fallo("Falta el ramo sobre el que preguntar.", 400);
+  const pauta = await encontrarPauta(usuario, course_id, texto).catch(() => null);
+  if (pauta) return pauta;
 
   const limite = Date.now() + PLAZO_MS;
   const restante = () => limite - Date.now();
@@ -2221,7 +2253,7 @@ export async function redactarProsa({ sistema, instruccion, material, tokens = P
       { role: "system", content: sistema },
       { role: "user", content: `MATERIAL:\n${material}\n\n${instruccion}` },
     ],
-    { tokens, temperatura },
+    { tokens, temperatura, completa: true },
   );
   return texto;
 }

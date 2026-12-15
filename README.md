@@ -6,6 +6,8 @@ Proyecto semestral de **INFB6074 — Infraestructura para Ciencia de Datos**, UT
 
 **Autor:** Francisco Alejandro Pinto Abraham, sección 491. La entrega de INFB6074 integra la Biblioteca Pública UTEM, que permite buscar y consultar recursos publicados, y la Página de Estudio, que sincroniza material privado por usuario y genera guías PDF con citas.
 
+Para administrar PostgreSQL en este equipo, ejecutar `npm run preparar` y `docker compose --profile admin up -d pgadmin`. pgAdmin se abre en `http://127.0.0.1:5050` con el usuario `admin@utem.cl`. La clave se guarda en `secretos/pgadmin.pass`. La conexión **UTEM · Biblioteca y Estudio** abre la base `plataforma`, con los esquemas `biblioteca`, `plataforma` y `estudio`. El puerto de PostgreSQL permanece dentro de Docker.
+
 [![tests](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml/badge.svg)](https://github.com/k0ngan/infra_mcp/actions/workflows/test.yml)
 
 > Ese badge está en rojo y no es por las pruebas: **GitHub Actions no las está corriendo**, porque

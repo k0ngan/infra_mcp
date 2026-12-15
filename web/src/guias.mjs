@@ -37,7 +37,9 @@ import {
   MODELO,
   PERFIL,
   armarBloques,
+  esIndice,
   limpiarTema,
+  recortarAlTope,
   redactarProsa,
   sinRazonamiento,
   soloCitasReales,
@@ -264,10 +266,12 @@ export const SISTEMA_GUIA = [
   // repetido en el PDF debajo del \section que ya puso el codigo.
   "NO escribes el encabezado de la seccion: ya esta puesto.",
   "NO escribes una linea 'Fuentes:': las citas las pone la plataforma.",
-  "NO usas markdown: nada de #, ##, ** ni bloques de codigo.",
-  "Escribes 2 a 5 parrafos cortos, o una lista con viñetas que empiezan con '- '.",
+  "Escribe en prosa sin títulos de Markdown ni bloques de código. Usa $...$ para variables y fórmulas dentro del párrafo y $$...$$ en una línea aparte para una ecuación central. Conserva exponentes, subíndices y unidades. Explica una fórmula ilegible solo si el pasaje describe la relación con claridad.",
+  "Si la extracción separó o perdió símbolos, operadores de integración o exponentes, omite esa ecuación en vez de reconstruirla. Conserva los operadores de las ecuaciones que sí están completas.",
+  "Escribe 2 o 3 párrafos breves, o hasta 4 viñetas. Da primero la fórmula central y define sus variables. Termina cada oración.",
   "Conserva literalmente los valores, unidades, fechas, nombres y condiciones importantes. Si dos fuentes discrepan, atribuye cada version a su fuente.",
-  "No agregues ejemplos, ejercicios, pasos ni conclusiones que los pasajes no respalden.",
+  "Explica los conceptos y procedimientos de los pasajes. Incluye una pregunta corta de repaso solo cuando la respuesta esté explícita en la fuente.",
+  "Si el material incluye un ejercicio desarrollado, explica sus pasos con los datos y las fórmulas del original.",
   "Cita cada afirmacion importante con la clave exacta del bloque que la respalda, entre parentesis.",
   "Si los pasajes no permiten redactar una seccion fiel, devuelve solo MATERIAL_INSUFICIENTE.",
   "Español de Chile, directo y sin rodeos.",
@@ -441,6 +445,7 @@ export async function redactarSecciones(esqueleto, {
             instruccion: `Escribe la seccion "${seccion.encabezado}" de una guia sobre "${tema}".`,
             material: seccion.material,
             temperatura: 0,
+            tokens: Math.max(900, PERFIL.tokensProsa),
           });
           const referencias = prosa.match(/\b(?:archivo|pagina|anuncio|tarea|modulo|discusion):\d+\b/gi) || [];
           const fueraDeSeccion = referencias.some(cita => !seccion.fuentes.includes(cita));
@@ -521,24 +526,163 @@ export function resumirExcluidas(excluidas) {
 
 /* ───────── El pipeline ───────── */
 
-async function buscarFuentes(usuario, courseId, tema) {
+const TIPOS_EVALUACION = ["anuncio", "tarea"];
+const TIPOS_MATERIAL = ["archivo", "pagina", "discusion"];
+const EVALUACION = /\b(?:prueba|certamen|examen|control|evaluacion)\b/;
+const POR_FECHA_RECIENTE = (a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0);
+
+function identificarEvaluacion(tema) {
+  const pedido = limpiarTema(tema).replace(
+    /\b(?:dame|haz|hazme|arma|armame|crea|prepara|preparame|genera|quiero|necesito|guia|estudio|estudiar|ayuda|ayudame)\b/g,
+    " ",
+  ).trim().replace(/\s+/g, " ");
+  if (/^ultim[ao] (?:prueba|certamen|examen|control|evaluacion)$/.test(pedido)) return { ultima: true };
+  const especifica = /^(prueba|certamen|examen|control|evaluacion) (?:n(?:ro|umero)? )?(\d+)$/.exec(pedido);
+  // «Haz una prueba 3» sigue siendo un ensayo. La guía identifica el
+  // temario cuando se pide estudiar una evaluación ya publicada.
+  return especifica && !pideEnsayo(tema)
+    ? { tipo: especifica[1], numero: Number(especifica[2]) } : null;
+}
+
+async function buscarEvaluacion(usuario, courseId, pedida) {
+  const { fuentes } = await llamar(usuario, "canvas_study_sources", {
+    course_id: courseId, tipos: TIPOS_EVALUACION, max_chars: 60_000,
+  });
+  const avisos = (fuentes || []).filter(fuente => {
+    const titulo = limpiarTema(tituloDeFuente(fuente));
+    if (pedida.ultima) return EVALUACION.test(titulo);
+    const numero = new RegExp(`\\b${pedida.tipo} (?:n(?:ro|umero)? )?0*${pedida.numero}\\b`);
+    return numero.test(titulo);
+  });
+  avisos.sort(POR_FECHA_RECIENTE);
+  const aviso = avisos[0];
+  if (!aviso) {
+    if (pedida.ultima) return buscarEvaluacionEnAdjuntos(usuario, courseId);
+    throw fallo(`No encontré un aviso sincronizado para la ${pedida.tipo} ${pedida.numero}. Escribe los temas que entran para armar la guía.`, 422);
+  }
+
+  const texto = aviso.pasajes.join("\n");
+  const temario = /(?:^|\n)[ \t#]*(?:los[ \t]+)?(?:contenidos|temas|materias|temario)(?:[^\n:]*):[ \t]*([^\n]*(?:\n[ \t]*[^\s\n][^\n]*)*)/iu.exec(texto);
+  const temas = (temario?.[1] || "").trim().split(/\r?\n/)
+    .map(linea => linea.trim().replace(/^(?:[-*•]|\d+[.)])\s*/, "").replace(/\.$/, ""))
+    .filter(Boolean);
+  if (!temas.length) {
+    throw fallo(`Encontré «${tituloDeFuente(aviso)}», pero su aviso sincronizado no incluye un temario que pueda identificar. Escribe los temas para armar la guía.`, 422);
+  }
+  return { aviso, temas };
+}
+
+async function buscarEvaluacionEnAdjuntos(usuario, courseId) {
+  const { fuentes } = await llamar(usuario, "canvas_study_sources", {
+    course_id: courseId, tipos: ["archivo"],
+    tema: "control prueba examen certamen evaluacion proxima siguiente", max_chars: 60_000,
+  });
+  const mencionaProximaEvaluacion = /(?:^|\n)\s*(?:(?:siguiente|proxim[oa]) (?:control|prueba|examen|certamen|evaluacion)\b|(?:control|prueba|examen|certamen|evaluacion)(?:\s+|\s*:\s*)proxim[oa]\b)/iu;
+  const adjunto = (fuentes || []).filter(fuente => fuente.file_id && fuente.pasajes.some(pasaje =>
+    mencionaProximaEvaluacion.test(pasaje.normalize("NFD").replace(/\p{M}/gu, "")))).sort(POR_FECHA_RECIENTE)[0];
+  if (!adjunto) {
+    throw fallo("No encontré una prueba identificable en los avisos, tareas o adjuntos sincronizados. Indica el número de la prueba o los temas que quieres estudiar.", 422);
+  }
+
+  // La portada nombra la materia de la clase. Una mención a un control
+  // dentro de la presentación no confirma el alcance de la evaluación.
+  const portada = await llamar(usuario, "canvas_study_sources", {
+    course_id: courseId, file_ids: [Number(adjunto.file_id)], max_chars: 3_000,
+  });
+  const primeraPagina = portada.fuentes?.[0]?.pasajes[0] || "";
+  const unidad = /^\s*Unidad[ \t]+[\divx]+[ \t]*:[ \t]*(.*\S)?[ \t]*\r?$(?:\n([^\r\n]+))?/im.exec(primeraPagina);
+  const tema = (unidad?.[1] || unidad?.[2] || "").trim();
+  if (!tema) {
+    throw fallo(`Encontré una mención a una evaluación en «${tituloDeFuente(adjunto)}». Indica los temas que quieres estudiar para acotar la guía.`, 422);
+  }
+  const { fuentes: material } = await llamar(usuario, "canvas_study_sources", {
+    course_id: courseId, file_ids: [Number(adjunto.file_id)], tema: limpiarTema(tema), max_chars: 12_000,
+  });
+  return {
+    aviso: material?.[0] || portada.fuentes[0],
+    temas: [tema],
+    titulo: `Repaso de ${tema}`,
+    advertencia: `«${tituloDeFuente(adjunto)}» menciona un control. La guía repasa la unidad de esa clase. El material consultado no confirma la fecha, el temario del control ni el de una eventual recuperativa.`,
+  };
+}
+
+async function buscarFuentes(usuario, courseId, tema, evaluacion) {
   /*
    * Dos busquedas, por el mismo motivo que en el chat: `canvas_study_sources`
    * devuelve pocas fuentes ordenadas por su propia relevancia y los PDF largos
    * ganan siempre, asi que al anuncio que responde la pregunta hay que
    * reservarle un cupo aparte.
    */
+  const reglaCadena = !evaluacion && /\bregla\s+de\s+la\s+cadena\b/i.test(tema);
+  const limpiarConsulta = texto => limpiarTema(texto)
+    .replace(/\b(?:dame|haz|hazme|arma|armame|crea|genera|guia|ensayo|estudiar|ejercicios|practica)\b/g, " ")
+    .replace(/\b(?:prueba|certamen|examen|control)\s*\d+\b/g, " ").replace(/\s+/g, " ").trim() || tema;
+  const consulta = evaluacion ? evaluacion.temas.map(limpiarConsulta).join(" ")
+    : reglaCadena ? "regla cadena" : limpiarConsulta(tema);
+  const partes = (evaluacion?.temas || tema.split(/[:,;\n]|\s+y\s+/i)).map(limpiarConsulta);
+  // El nombre del tema y el adjetivo no siempre tienen la misma forma.
+  const magnetismo = /\bmagnetismo\b/.test(consulta);
+  if (magnetismo) partes.push("campo magnetico", "fuerza magnetica");
+  const subtemas = [...new Set(partes)].filter(parte => parte !== consulta && parte !== tema)
+    .slice(0, evaluacion ? 12 : 4);
+  const pideEvaluacion = /\b(?:prueba|examen|certamen|control)\s*\d+\b/i.test(tema);
+  const palabrasTema = consulta.split(/\s+/).filter(palabra => palabra.length >= 3);
+  const relevante = pasaje => {
+    if (reglaCadena) return /\bregla\s+(?:de\s+la\s+)?cadena\b/i.test(pasaje);
+    const palabras = pasaje.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").match(/[a-z\d]+/g) || [];
+    return palabrasTema.some(palabra => palabra === "magnetismo"
+      ? palabras.some(termino => /^magnet(?:ismo|ic[oa]s?)$/.test(termino))
+      : palabras.includes(palabra));
+  };
+  const buscar = (tema, tipos) => llamar(usuario, "canvas_study_sources", {
+    course_id: courseId, tema, tipos, max_chars: 60_000,
+  });
   const [avisos, general] = await Promise.all([
-    llamar(usuario, "canvas_study_sources", {
+    evaluacion ? { fuentes: [evaluacion.aviso] } : pideEvaluacion ? llamar(usuario, "canvas_study_sources", {
       course_id: courseId,
-      tema,
-      tipos: ["anuncio", "tarea"],
+      tema: limpiarTema(tema),
+      tipos: TIPOS_EVALUACION,
       max_chars: 20_000,
-    }).catch(() => ({ fuentes: [] })),
+    }).catch(() => ({ fuentes: [] })) : { fuentes: [] },
     // Una guia puede permitirse mucho mas material que una respuesta de chat: lo
     // que limita al modelo es el presupuesto POR SECCION, no el total.
-    llamar(usuario, "canvas_study_sources", { course_id: courseId, tema, max_chars: 60_000 }),
+    buscar(consulta, TIPOS_MATERIAL),
   ]);
+  const porSubtema = await Promise.all(subtemas.map(parte =>
+    buscar(parte, TIPOS_MATERIAL).catch(() => null),
+  ));
+
+  if (evaluacion) {
+    const seleccion = new Map([[evaluacion.aviso.cita, evaluacion.aviso]]);
+    for (const [indice, consultaTema] of (subtemas.length ? subtemas : [consulta]).entries()) {
+      const terminos = [...new Set(consultaTema.split(/\s+/).filter(palabra => palabra.length >= 3))];
+      const busca = terminos.map(palabra => palabra.length >= 6 ? palabra.slice(0, -1) : palabra);
+      const candidatas = (subtemas.length ? porSubtema[indice]?.fuentes : general.fuentes) || [];
+      const mejores = candidatas.map(fuente => {
+        const pasajes = fuente.pasajes.filter(pasaje =>
+          !esIndice(pasaje) && !/resumen\s+del\s+tema\s*\/\s*actividad/i.test(pasaje),
+        ).map(pasaje => {
+          const palabras = limpiarTema(pasaje).split(/\s+/);
+          const coincidencias = busca.map(raiz => palabras.some(palabra => palabra.startsWith(raiz)));
+          const puntaje = coincidencias.filter(Boolean).length;
+          return { pasaje, puntaje: coincidencias.slice(0, 2).every(Boolean) ? puntaje : 0 };
+        }).filter(pasaje => pasaje.puntaje > 0).sort((a, b) => b.puntaje - a.puntaje);
+        return { fuente, pasajes, puntaje: pasajes[0]?.puntaje || 0 };
+      }).filter(fuente => fuente.puntaje > 0).sort((a, b) => b.puntaje - a.puntaje);
+      const mejor = mejores[0];
+      if (!mejor) continue;
+      const previa = seleccion.get(mejor.fuente.cita);
+      const pasajes = mejor.pasajes.map(({ pasaje }) =>
+        recortarAlTope(pasaje, PERFIL.topeFuenteSeccion, terminos));
+      seleccion.set(mejor.fuente.cita, {
+        ...mejor.fuente, pasajes: [...new Set([...(previa?.pasajes || []), ...pasajes])],
+      });
+    }
+    return {
+      fuentes: [...seleccion.values()],
+      paquete: { ...general, excluidas: (general.excluidas || []).filter(fuente => !seleccion.has(fuente.cita)) },
+    };
+  }
 
   const vistas = new Set();
   const juntar = lista => (lista || []).filter(f => {
@@ -547,23 +691,96 @@ async function buscarFuentes(usuario, courseId, tema) {
     return true;
   });
 
-  let paquete = general;
-  let fuentes = [...juntar(avisos.fuentes), ...juntar(general.fuentes)];
-
-  // Respaldo para temas que no calzan con casi nada: la vista general del curso
-  // es justo lo que responde "de que se trata esto".
-  if (fuentes.filter(f => largoDe(f) > 0).length < 2) {
-    const generica = await llamar(usuario, "canvas_study_sources", {
-      course_id: courseId,
-      max_chars: 60_000,
-    }).catch(() => null);
-    if (generica) {
-      fuentes = [...fuentes, ...juntar(generica.fuentes)];
-      paquete = generica;
-    }
+  const principales = porSubtema.flatMap((resultado, indice) => {
+    const candidatas = resultado?.fuentes || [];
+    const palabras = subtemas[indice].split(/\s+/).filter(palabra => palabra.length >= 3);
+    const porTitulo = candidatas.filter(fuente => {
+      const titulo = limpiarTema(tituloDeFuente(fuente)).split(/\s+/);
+      return palabras.some(palabra => titulo.includes(palabra));
+    });
+    return porTitulo.length ? porTitulo.slice(0, 2) : candidatas.slice(0, 1);
+  });
+  const academicas = new Map();
+  for (const fuente of [...principales, ...(general.fuentes || []), ...porSubtema.flatMap(r => r?.fuentes || [])]) {
+    const pasajes = (fuente.pasajes || []).filter(pasaje => relevante(pasaje) &&
+      !/lunes\s+martes\s+mi[eé]rcoles\s+jueves\s+viernes/i.test(pasaje))
+      .map(pasaje => magnetismo
+        ? recortarAlTope(pasaje, PERFIL.topeFuenteSeccion, ["campo magnetico", "fuerza magnetica", "flujo magnetico", "magnetismo"])
+        : pasaje);
+    if (!pasajes.length) continue;
+    const previa = academicas.get(fuente.cita);
+    academicas.set(fuente.cita, {
+      ...fuente, pasajes: [...new Set([...(previa?.pasajes || []), ...pasajes])],
+    });
   }
+  const seleccion = [...academicas.values()];
+  if (reglaCadena) {
+    seleccion.sort((a, b) => Number(/regla.*cadena/i.test(b.titulo)) - Number(/regla.*cadena/i.test(a.titulo)));
+  }
+  if (magnetismo) {
+    const menciones = f => f.pasajes.join(" ").normalize("NFD").replace(/\p{M}/gu, "")
+      .match(/\bmagnet(?:ismo|ic[oa]s?)\b/gi)?.length || 0;
+    seleccion.sort((a, b) => menciones(b) - menciones(a));
+  }
+  return { fuentes: [...juntar(avisos.fuentes), ...juntar(seleccion)], paquete: general };
+}
 
-  return { fuentes, paquete };
+function pideEnsayo(tema) {
+  const texto = tema.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return /^(?:(?:dame|hazme|haz|arma|crea|genera|quiero|prepara)\s+)?(?:(?:un|una)\s+)?(?:ensayo|prueba|certamen|examen)\b/.test(texto);
+}
+
+const compactar = texto => texto.normalize("NFC").replace(/\s+/g, " ").trim();
+
+export function validarEjercicios(propuesta, fuentes, maximo = 3) {
+  const pasajes = new Map(fuentes.map(fuente => [
+    fuente.cita, (fuente.pasajes || []).map(compactar),
+  ]));
+  const usados = new Set();
+  const ejercicios = [];
+  for (const item of Array.isArray(propuesta) ? propuesta : []) {
+    if (typeof item?.enunciado !== "string") continue;
+    const enunciado = compactar(item.enunciado);
+    const repetido = [...usados].some(anterior => anterior.includes(enunciado) || enunciado.includes(anterior));
+    if (enunciado.length < 35 || repetido || !/[.!?]$/.test(enunciado) ||
+        /\b(?:figura|diagrama|gráfico|esquema|tabla siguiente|tabla adjunta)\b/i.test(enunciado) ||
+        !pasajes.get(item.cita)?.some(pasaje => pasaje.includes(enunciado))) continue;
+    usados.add(enunciado);
+    ejercicios.push({
+      encabezado: `Ejercicio ${ejercicios.length + 1}`,
+      cuerpo: item.enunciado.trim(),
+      fuentes: [item.cita],
+      origen: "extracto",
+    });
+    if (ejercicios.length === maximo) break;
+  }
+  return ejercicios;
+}
+
+async function extraerEnsayo(fuentes, tema) {
+  const academicas = fuentes.filter(f => ["archivo", "pagina", "discusion"].includes(f.tipo) && largoDe(f) > 0);
+  const maximo = /\b(?:2|dos)\s+ejercicios\b/i.test(tema) ? 2 : 3;
+  const material = JSON.stringify(academicas.slice(0, 10).map(f => ({
+    cita: f.cita, pasajes: f.pasajes.map(pasaje => pasaje.slice(0, 2200)),
+  })));
+  if (academicas.length) {
+    const prosa = await redactarProsa({
+      sistema: "Selecciona ejercicios académicos pertinentes ya escritos en los pasajes. Devuelve solo un arreglo JSON con objetos {cita, enunciado}. Copia cada enunciado completo y continuo exactamente, incluidos datos y preguntas. Usa ejercicios distintos y omite las soluciones. Omite cualquier ejercicio que dependa de una figura o tabla ausente. Nunca inventes ejercicios ni uses avisos.",
+      instruccion: `Solicitud: ${tema}. Selecciona como máximo ${maximo} ejercicios.`,
+      material,
+      temperatura: 0,
+      tokens: 1800,
+    });
+    let propuesta;
+    try {
+      propuesta = JSON.parse(prosa.replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi, ""));
+    } catch {
+      throw fallo("El modelo no devolvió una lista de ejercicios que se pueda verificar.", 422);
+    }
+    const ejercicios = validarEjercicios(propuesta, academicas, maximo);
+    if (ejercicios.length >= 2) return ejercicios;
+  }
+  throw fallo("Encontré menos de dos ejercicios verificables para ese tema. Sincroniza una guía de ejercicios con texto o indica un tema más específico.", 422);
 }
 
 /**
@@ -577,8 +794,8 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
   const courseId = Number.parseInt(peticion.course_id, 10);
   if (!Number.isInteger(courseId)) throw fallo("Falta el ramo sobre el que armar la guia.");
 
-  const tema = String(peticion.tema || "").trim();
-  if (!tema) throw fallo("Falta el tema de la guia.");
+  const solicitud = String(peticion.tema || "").trim();
+  if (!solicitud) throw fallo("Falta el tema de la guia.");
 
   const sinModelo = peticion.sin_modelo === true;
   const maximo = Number.isInteger(peticion.secciones_max)
@@ -588,7 +805,11 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
   const avisosDeLaGuia = [];
 
   reportar({ hechos: 0, total: maximo + 3, paso: "buscando material" });
-  const { fuentes, paquete } = await buscarFuentes(usuario, courseId, limpiarTema(tema));
+  const evaluacionPedida = identificarEvaluacion(solicitud);
+  const evaluacion = evaluacionPedida ? await buscarEvaluacion(usuario, courseId, evaluacionPedida) : null;
+  const tema = evaluacion?.titulo || (evaluacion ? tituloDeFuente(evaluacion.aviso) : solicitud);
+  if (evaluacion?.advertencia) avisosDeLaGuia.push(evaluacion.advertencia);
+  const { fuentes, paquete } = await buscarFuentes(usuario, courseId, tema, evaluacion);
 
   reportar({ hechos: 1, paso: "armando las secciones" });
 
@@ -607,8 +828,19 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     );
   }
 
-  const terminosDelTema = limpiarTema(tema).split(/\s+/).filter(t => t.length >= 3);
-  const esqueleto = armarEsqueleto(fuentes, { maximo, terminos: terminosDelTema });
+  if (conTexto.length && conTexto.every(f => AVISOS.has(f.tipo) || ["modulo", "curso"].includes(f.tipo))) {
+    throw fallo(
+      "Encontré avisos o un temario, pero faltan pasajes de estudio para este tema. " +
+      "Sincroniza los adjuntos y extrae su texto antes de generar la guía.", 422,
+    );
+  }
+
+  const ensayo = pideEnsayo(solicitud);
+  if (ensayo && sinModelo) throw fallo("Activa el modelo para seleccionar los ejercicios del ensayo.", 422);
+  if (ensayo) reportar({ hechos: 1, paso: "seleccionando ejercicios académicos" });
+  const terminosDelTema = limpiarTema(evaluacion ? evaluacion.temas.join(" ") : tema)
+    .split(/\s+/).filter(t => t.length >= 3);
+  const esqueleto = ensayo ? await extraerEnsayo(fuentes, tema) : armarEsqueleto(fuentes, { maximo, terminos: terminosDelTema });
 
   if (!esqueleto.length) {
     // Nunca una guia vacia: se falla diciendo que paso y no se escribe nada.
@@ -621,7 +853,7 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     );
   }
 
-  const sobrantes = armarEsqueleto(fuentes, {
+  const sobrantes = ensayo ? 0 : armarEsqueleto(fuentes, {
     maximo: Number.MAX_SAFE_INTEGER,
     terminos: terminosDelTema,
   }).length - esqueleto.length;
@@ -631,7 +863,7 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
 
   const total = esqueleto.length + 3;
 
-  const redactadas = await redactarSecciones(esqueleto, {
+  const redactadas = ensayo ? esqueleto : await redactarSecciones(esqueleto, {
     tema,
     sinModelo,
     avisos: avisosDeLaGuia,
@@ -640,13 +872,16 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
 
   reportar({ hechos: esqueleto.length + 1, total, paso: "validando citas y escribiendo la nota" });
 
-  const { secciones, descartadas } = validarCitas(redactadas, paquete?.citas_validas || fuentes.map(f => f.cita));
+  const { secciones, descartadas } = validarCitas(redactadas, fuentes.map(f => f.cita));
   if (!secciones.length) throw fallo("Ninguna seccion quedo con citas validas. No se escribio nada.", 500);
   if (descartadas.length) {
     avisosDeLaGuia.push(`${descartadas.length} citas no correspondian a este ramo y se quitaron.`);
   }
 
-  const titulo = String(peticion.titulo || "").trim() || tituloPorDefecto({ tema });
+  const tituloManual = String(peticion.titulo || "").trim();
+  const titulo = tituloManual || (ensayo
+    ? `Ensayo - ${tema} - ${new Date().toISOString().slice(0, 10)}`
+    : tituloPorDefecto({ tema }));
 
   const escrita = await llamar(usuario, "canvas_write_study_guide", {
     course_id: courseId,
@@ -676,11 +911,11 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
 
   // El PDF se arma con las secciones en memoria y NUNCA releyendo el .md: si la
   // nota ya existia con el cuerpo preservado, ese .md no tiene lo nuevo.
-  const fuente = documentoDeGuia({
-    titulo,
+  const opcionesPdf = {
+    titulo: tituloManual || (ensayo ? `Ensayo de ${tema}` : tema),
     ramo: escrita.curso?.name || `curso ${courseId}`,
     courseId,
-    tema,
+    tema: tituloManual ? tema : null,
     fechaPrueba: peticion.fecha_prueba || null,
     hora: peticion.hora || null,
     sala: peticion.sala || null,
@@ -698,7 +933,8 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
     }),
     modelo: sinModelo ? null : MODELO,
     avisos: [...resumirExcluidas(paquete?.excluidas).map(t => `${t}.`), ...avisosDeLaGuia],
-  });
+  };
+  const fuente = documentoDeGuia(opcionesPdf);
 
   // El .tex se guarda junto a la nota: es la evidencia de que el PDF salio de
   // LaTeX y permite recompilarlo a mano. Los auxiliares, no.
@@ -712,7 +948,17 @@ export async function generarGuia(usuario, peticion = {}, reportar = () => {}) {
 
   let latex;
   try {
-    const resultado = await compilar(fuente, { directorio });
+    let resultado = await compilar(fuente, { directorio });
+    if (!resultado.ok && /\\[([]/.test(fuente)) {
+      const aviso = "Algunas fórmulas no se pudieron componer y se muestran como texto.";
+      const respaldo = documentoDeGuia({ ...opcionesPdf, formulas: false, avisos: [...opcionesPdf.avisos, aviso] });
+      const reintento = await compilar(respaldo, { directorio });
+      if (reintento.ok) {
+        fs.writeFileSync(path.join(absoluta, `${base}.tex`), respaldo, "utf8");
+        avisosDeLaGuia.push(aviso);
+        resultado = reintento;
+      }
+    }
     if (resultado.ok) {
       fs.copyFileSync(resultado.pdf, path.join(absoluta, `${base}.pdf`));
       latex = { ok: true, motor: resultado.motor, pasadas: resultado.pasadas, ms: resultado.ms, mensaje: null };

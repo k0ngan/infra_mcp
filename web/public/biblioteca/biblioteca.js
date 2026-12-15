@@ -532,7 +532,13 @@ $("#salir-aporte").addEventListener("click", evento => {
   });
 });
 
-if (["localhost", "127.0.0.1"].includes(location.hostname) && location.port === "8080") {
+if (["localhost", "127.0.0.1"].includes(location.hostname) && location.port === "8788") {
+  const plataforma = new URL("/", location.origin);
+  plataforma.port = "8080";
+  $("#volver-estudio").href = plataforma.href;
+}
+
+if (pasarela) {
   $("#enlace-aportes").href = "http://127.0.0.1:8788/#aportar";
   acceso.hidden = true;
   const enlace = elemento("a", "Ir al ingreso de la biblioteca");

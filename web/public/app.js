@@ -11,7 +11,7 @@
  */
 
 const $ = s => document.querySelector(s);
-const estado = { yo: null, modo: "entrar", primerUsuario: false, chat: [], ramoAbierto: null };
+const estado = { yo: null, modo: "entrar", primerUsuario: false, chats: new Map(), ramoAbierto: null };
 
 async function pedir(ruta, opciones) {
   const respuesta = await fetch(ruta, { credentials: "same-origin", ...opciones });
@@ -35,6 +35,7 @@ async function pedir(ruta, opciones) {
 
 /** Vuelve al acceso explicando que paso, sin perder lo que la persona escribio. */
 function sesionCaida() {
+  limpiarChats();
   $("#app").hidden = true;
   $("#acceso").hidden = false;
   estado.modo = "entrar";
@@ -42,7 +43,7 @@ function sesionCaida() {
   nota(
     $("#aviso-acceso"),
     "Tu sesion se cerro.",
-    " Puede haber vencido o el servidor se reinicio. Vuelve a entrar y sigues donde estabas.",
+    " Puede haber vencido o el servidor se reinicio. Vuelve a entrar para continuar.",
   );
 }
 
@@ -106,6 +107,7 @@ function pintarSesionCanvas(viva) {
 
 function pintarModoDeAcceso() {
   const registro = estado.modo === "registro";
+  $("#campo-vault-inicial").hidden = !estado.primerUsuario;
   for (const campo of document.querySelectorAll(".campo-registro")) campo.hidden = !registro;
   for (const boton of document.querySelectorAll("#modos button")) {
     boton.classList.toggle("activa", boton.dataset.modo === estado.modo);
@@ -145,12 +147,11 @@ async function enviarAcceso(evento) {
   const altaNueva = () => ({
     ...credenciales,
     nombre: $("#acceso-nombre").value,
-    vault: $("#acceso-vault").value,
   });
 
   try {
     if (estado.primerUsuario) {
-      await enviar("/api/bootstrap", altaNueva());
+      await enviar("/api/bootstrap", { ...altaNueva(), vault: $("#acceso-vault").value });
     } else if (estado.modo === "registro") {
       await enviar("/api/registro", altaNueva());
     } else {
@@ -169,54 +170,141 @@ async function enviarAcceso(evento) {
 
 async function salir() {
   await enviar("/api/sesion/cerrar").catch(() => {});
+  limpiarChats();
   estado.yo = null;
   await arrancar();
 }
 
 /* ───────── Material ───────── */
 
+function nombreDeCurso(curso) {
+  const titulo = curso.titulo || curso.carpeta;
+  return titulo.replace(/^(?:coord\.?\s+)?[a-z]{3,5}\d{4}[\s-]+(?:\d+[\s-]+)?teor[ií]a[\s-]+20\d{2}[\s-]+[12]\s*[: -]*/i, "")
+    .replace(/^./u, letra => letra.toLocaleUpperCase("es-CL")) || titulo;
+}
+
+function periodoDelCurso(titulo) {
+  const periodo = /\b(20\d{2})[\s-]+([12])\b/.exec(titulo);
+  return periodo ? `${periodo[1]} · semestre ${periodo[2]}` : "";
+}
+
 function tarjetaDeCurso(curso) {
-  // Un boton y no un div: se puede llegar con el teclado y los lectores de
-  // pantalla lo anuncian como lo que es, algo que se pulsa.
-  const tarjeta = document.createElement(curso.course_id ? "button" : "article");
-  tarjeta.className = curso.actual ? "curso actual" : "curso";
-
-  const titulo = document.createElement("h4");
-  titulo.textContent = curso.titulo || curso.carpeta;
-
-  const meta = document.createElement("p");
-  meta.className = "meta";
-  meta.textContent = curso.course_id ? `course_id ${curso.course_id}` : curso.carpeta;
-
-  tarjeta.append(titulo, meta);
-
-  // El semestre DE VERDAD, no "semestre actual" en todas. Antes la etiqueta
-  // salia cuando el curso estaba dentro de una carpeta de semestre —cualquiera—
-  // asi que los ramos de 2023 tambien decian "actual" y la etiqueta no
-  // distinguia nada.
-  if (curso.semestre) {
-    const semestre = document.createElement("span");
-    semestre.className = "semestre";
-    semestre.textContent = curso.semestre.toLowerCase();
+  const tarjeta = document.createElement(curso.course_id ? "button" : "p");
+  tarjeta.className = "ramo-indice";
+  const titulo = document.createElement("span");
+  titulo.className = "nombre-ramo";
+  titulo.textContent = nombreDeCurso(curso);
+  tarjeta.title = curso.titulo || curso.carpeta;
+  tarjeta.dataset.buscar = `${titulo.textContent} ${tarjeta.title}`;
+  const codigo = tarjeta.title.match(/\b[a-z]{3,5}\d{4}\b/i)?.[0]?.toUpperCase();
+  if (codigo) {
+    const etiqueta = document.createElement("span");
+    etiqueta.className = "codigo-ramo";
+    etiqueta.textContent = codigo;
+    tarjeta.append(etiqueta);
+  }
+  tarjeta.append(titulo);
+  const periodo = periodoDelCurso(tarjeta.title);
+  if (periodo) {
+    const semestre = document.createElement("small");
+    semestre.textContent = periodo;
     tarjeta.append(semestre);
   }
-
   if (curso.course_id) {
     tarjeta.type = "button";
-    // El "ver archivos →" que decia aqui se fue. La tarjeta ENTERA es el boton:
-    // escribir encima lo que hace es repetir dos veces lo mismo, y ademas era lo
-    // que pegaba el texto contra la etiqueta de semestre.
-    tarjeta.setAttribute("aria-label", `Ver los archivos de ${curso.titulo || curso.carpeta}`);
-    tarjeta.addEventListener("click", () =>
-      verArchivos(curso.course_id, curso.titulo || curso.carpeta));
+    tarjeta.dataset.ramo = curso.course_id;
+    tarjeta.addEventListener("click", () => {
+      void verArchivos(curso.course_id, titulo.textContent);
+      $("#titulo-archivos").focus();
+    });
   }
   return tarjeta;
+}
+
+function claveDeBusqueda(valor) {
+  return valor.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-CL").trim();
+}
+
+function mostrarRamos(cursos) {
+  const recientes = $("#cursos-recientes");
+  const historicos = $("#grupos-historicos");
+  const selector = $("#anio-ramos");
+  const previo = selector.value;
+  const anioActual = new Date().getFullYear();
+  const grupos = new Map();
+
+  recientes.replaceChildren();
+  historicos.replaceChildren();
+  for (const curso of cursos) {
+    const anio = /\b20\d{2}\b/.exec(curso.semestre || "")?.[0]
+      || /\b(20\d{2})[\s-]+[12]\b/.exec(curso.titulo || curso.carpeta)?.[1]
+      || "sin-anio";
+    if (!grupos.has(anio)) grupos.set(anio, []);
+    grupos.get(anio).push(curso);
+  }
+
+  const anios = [...grupos.keys()].sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
+  selector.replaceChildren(new Option("Todos los años", ""));
+  for (const anio of anios) {
+    const etiqueta = anio === "sin-anio" ? "Sin año" : anio;
+    selector.add(new Option(etiqueta, anio));
+    const grupo = document.createElement("section");
+    grupo.className = "grupo-ramos";
+    grupo.dataset.anio = anio;
+    const titulo = document.createElement("h3");
+    titulo.textContent = etiqueta;
+    const lista = document.createElement("div");
+    lista.className = "lista-ramos";
+    lista.append(...grupos.get(anio).map(tarjetaDeCurso));
+    grupo.append(titulo, lista);
+    (Number(anio) >= anioActual ? recientes : historicos).append(grupo);
+  }
+  if (grupos.has(previo)) selector.value = previo;
+  selector.disabled = !anios.length;
+  filtrarRamos();
+}
+
+function filtrarRamos() {
+  const consulta = claveDeBusqueda($("#buscar-ramo").value);
+  const anio = $("#anio-ramos").value;
+  const ramos = [...$("#cursos").querySelectorAll("[data-buscar]")];
+  for (const grupo of $("#cursos").querySelectorAll(".grupo-ramos")) {
+    let tieneCoincidencias = false;
+    for (const ramo of grupo.querySelectorAll("[data-buscar]")) {
+      ramo.hidden = Boolean(anio && grupo.dataset.anio !== anio)
+        || !claveDeBusqueda(ramo.dataset.buscar).includes(consulta);
+      tieneCoincidencias ||= !ramo.hidden;
+    }
+    grupo.hidden = !tieneCoincidencias;
+  }
+  const historicos = $("#cursos-historicos");
+  historicos.hidden = !historicos.querySelector(".grupo-ramos:not([hidden])");
+  if (!historicos.hidden && (anio || consulta)) historicos.open = true;
+  $("#sin-coincidencias-ramos").hidden = !ramos.length || ramos.some(ramo => !ramo.hidden);
+}
+
+function filtrarMaterial() {
+  const consulta = claveDeBusqueda($("#buscar-material").value);
+  const tipo = $("#tipo-material").value;
+  const grupos = [...$("#listado-ramo").children];
+  for (const grupo of grupos) {
+    const filas = [...grupo.querySelectorAll(".nota-item")];
+    for (const fila of filas) fila.hidden = !claveDeBusqueda(fila.dataset.buscar).includes(consulta);
+    grupo.hidden = Boolean(tipo && grupo.dataset.tipo !== tipo) || filas.every(fila => fila.hidden);
+  }
+  $("#sin-coincidencias-material").hidden = !grupos.length || grupos.some(grupo => !grupo.hidden);
+}
+
+function mostrarTablero() {
+  estado.ramoAbierto = null;
+  $("#cursos").querySelector("[aria-current]")?.removeAttribute("aria-current");
+  $("#panel-material").dataset.vista = "cursos";
+  $("#vista-ramo").hidden = true;
 }
 
 async function cargarMaterial() {
   const boton = $("#recargar");
   boton.disabled = true;
-  $("#cursos").replaceChildren();
   $("#ruta-vault").textContent = "Leyendo el vault...";
 
   try {
@@ -249,12 +337,16 @@ async function cargarMaterial() {
     }
 
     if (datos.cursos_en_vault.length === 0) {
+      mostrarRamos([]);
       const vacio = document.createElement("p");
       vacio.className = "vacio";
       vacio.textContent = datos.sesion.viva
         ? "Tu vault está vacío. Usa «Sincronizar ahora» acá arriba para traer tus ramos."
         : "Tu vault esta vacio. Primero guarda tu cookie en «Cookie de Canvas» y despues sincroniza.";
-      $("#cursos").append(vacio);
+      $("#cursos-recientes").append(vacio);
+      llenarRamosDelChat([]);
+      pintarChipDeRamo();
+      mostrarTablero();
       return;
     }
 
@@ -265,8 +357,14 @@ async function cargarMaterial() {
     const orden = [...datos.cursos_en_vault].sort(
       (a, b) => Number(b.actual) - Number(a.actual) || (b.course_id || 0) - (a.course_id || 0),
     );
-    $("#cursos").append(...orden.map(tarjetaDeCurso));
+    mostrarRamos(orden);
     llenarRamosDelChat(orden);
+    pintarChipDeRamo();
+    if (!$("#panel-material").hidden && estado.ramoAbierto !== null) {
+      const curso = orden.find(c => c.course_id === estado.ramoAbierto);
+      if (curso) void verArchivos(curso.course_id, nombreDeCurso(curso));
+      else mostrarTablero();
+    }
   } catch (error) {
     $("#ruta-vault").textContent = "";
     avisoDeError($("#aviso-material"), "No se pudo leer el material", error);
@@ -454,7 +552,7 @@ async function probarCookie() {
 
 const NOMBRE_TIPO = {
   anuncio: "Anuncios", archivo: "Archivos", discusion: "Discusiones",
-  modulo: "Modulos", pagina: "Paginas", tarea: "Tareas",
+  modulo: "Módulos", pagina: "Páginas", tarea: "Tareas",
 };
 
 function filaDeNota(item) {
@@ -492,7 +590,8 @@ function filaDeNota(item) {
       abrir.href = `/api/archivo?course_id=${estado.ramoAbierto}&file_id=${item.id}`;
       abrir.target = "_blank";
       abrir.rel = "noopener";
-      abrir.textContent = "abrir";
+      abrir.textContent = "Abrir";
+      abrir.setAttribute("aria-label", `Abrir ${item.titulo}`);
       fila.append(abrir);
     } else {
       const pendiente = document.createElement("span");
@@ -519,15 +618,17 @@ async function verArchivos(courseId, titulo = "") {
 
   ocultar($("#aviso-archivos"));
   estado.ramoAbierto = id;
+  $("#cursos").querySelector("[aria-current]")?.removeAttribute("aria-current");
+  $("#cursos").querySelector(`[data-ramo="${id}"]`)?.setAttribute("aria-current", "true");
 
-  // Se reemplaza la vista, no se agrega abajo.
-  $("#vista-cursos").hidden = true;
+  $("#panel-material").dataset.vista = "ramo";
   $("#vista-ramo").hidden = false;
   $("#titulo-archivos").textContent = titulo || `Ramo ${id}`;
   $("#resumen-ramo").textContent = "Leyendo el vault...";
   $("#listado-ramo").replaceChildren();
-  // Arriba del todo: se entro a otra vista, no se desplego algo donde se estaba.
-  window.scrollTo({ top: 0, behavior: "auto" });
+  $("#buscar-material").value = "";
+  $("#tipo-material").replaceChildren(new Option("Todos los tipos", ""));
+  $("#sin-coincidencias-material").hidden = true;
 
   try {
     const r = await pedir(`/api/ramo?course_id=${id}`);
@@ -554,6 +655,7 @@ async function verArchivos(courseId, titulo = "") {
     const bloques = r.grupos.map(grupo => {
       const card = document.createElement("div");
       card.className = "card grupo-archivos";
+      card.dataset.tipo = grupo.tipo;
 
       const h = document.createElement("h3");
       h.textContent = NOMBRE_TIPO[grupo.tipo] || grupo.carpeta;
@@ -564,17 +666,25 @@ async function verArchivos(courseId, titulo = "") {
 
       const lista = document.createElement("div");
       lista.className = "lista-notas";
-      lista.append(...grupo.items.map(filaDeNota));
+      lista.append(...grupo.items.map(item => {
+        const fila = filaDeNota(item);
+        fila.dataset.buscar = `${item.titulo || ""} ${item.id || ""}`;
+        return fila;
+      }));
 
       card.append(h, lista);
       return card;
     });
 
+    $("#tipo-material").append(...r.grupos.map(grupo =>
+      new Option(NOMBRE_TIPO[grupo.tipo] || grupo.carpeta, grupo.tipo)));
     $("#listado-ramo").replaceChildren(...bloques);
+    filtrarMaterial();
     if (!bloques.length) {
       nota($("#aviso-archivos"), "Este ramo no tiene nada en tu vault.", " Sincronízalo desde Material.");
     }
   } catch (error) {
+    if (estado.ramoAbierto !== id) return;
     $("#listado-ramo").replaceChildren();
     avisoDeError($("#aviso-archivos"), "No se pudo leer el ramo", error);
   } finally {
@@ -585,7 +695,7 @@ async function verArchivos(courseId, titulo = "") {
 /* ───────── Guias de estudio ───────── */
 
 /** El enlace a un archivo de una guia, o un aviso de que no esta. */
-function enlaceDeGuia(guia, formato, texto) {
+function enlaceDeGuia(guia, formato, texto, { descargar = false } = {}) {
   if (formato !== "md" && !guia[formato]) {
     const falta = document.createElement("span");
     falta.className = "marca-chica falta";
@@ -599,34 +709,88 @@ function enlaceDeGuia(guia, formato, texto) {
   const enlace = document.createElement("a");
   enlace.className = "abrir";
   enlace.href = `/api/guia/archivo?course_id=${guia.course_id}` +
-    `&base=${encodeURIComponent(guia.base)}&formato=${formato}`;
-  enlace.target = "_blank";
-  enlace.rel = "noopener";
+    `&base=${encodeURIComponent(guia.base)}&formato=${formato}` + (descargar ? "&descargar=1" : "");
+  if (descargar) {
+    enlace.download = `${guia.base}.${formato}`;
+  } else {
+    enlace.target = "_blank";
+    enlace.rel = "noopener";
+  }
   enlace.textContent = texto;
   return enlace;
 }
 
+function mostrarArchivoDeGuia(resultado) {
+  const caja = $("#resultado-guia");
+  const guia = { ...resultado, pdf: resultado.latex?.ok };
+  const tarjeta = document.createElement("article");
+  tarjeta.className = "guia-archivo";
+
+  const icono = document.createElement("span");
+  icono.className = "guia-archivo-icono";
+  icono.textContent = guia.pdf ? "PDF" : "TEX";
+  icono.setAttribute("aria-hidden", "true");
+
+  const info = document.createElement("div");
+  info.className = "guia-archivo-info";
+  const titulo = document.createElement("h2");
+  titulo.textContent = etiquetaDeGuia(guia.titulo).texto;
+  const ramo = document.createElement("p");
+  ramo.textContent = guia.curso?.name || guia.tema;
+  info.append(titulo, ramo);
+
+  const acciones = document.createElement("div");
+  acciones.className = "guia-archivo-acciones";
+  if (guia.pdf) {
+    const abrir = enlaceDeGuia(guia, "pdf", "Ver PDF");
+    const descargar = enlaceDeGuia(guia, "pdf", "Descargar PDF", { descargar: true });
+    descargar.classList.add("guia-descarga");
+    acciones.append(abrir, descargar);
+  }
+  acciones.append(enlaceDeGuia(guia, "tex", "LaTeX", { descargar: true }));
+  acciones.append(enlaceDeGuia(guia, "md", "Nota"));
+  tarjeta.append(icono, info, acciones);
+  caja.replaceChildren(tarjeta);
+  caja.hidden = false;
+}
+
+function etiquetaDeGuia(titulo) {
+  const generado = /^gu[ií]a\s+-\s+(.+?)\s+-\s+(\d{4})-(\d{2})-(\d{2})$/i.exec(titulo);
+  if (!generado) return { texto: titulo, fecha: null };
+
+  const [, tema, anio, mes, dia] = generado;
+  const limpio = tema.replace(/^(?:(?:haz(?:me)?|dame|arma(?:me)?|genera|prepara(?:me)?|crea|quiero|necesito)\s+)(?:una\s+)?gu[ií]a(?:\s+de\s+estudio)?(?:\s+(?:para(?:\s+(?:la|el|los|las))?|de(?:\s+(?:la|el|los|las))?|del|sobre|solo\s+de))?\s+/i, "");
+  return { texto: limpio.replace(/^./u, letra => letra.toLocaleUpperCase("es-CL")), fecha: `${dia}-${mes}-${anio}` };
+}
+
 function filaDeGuia(guia) {
   const fila = document.createElement("div");
-  fila.className = "nota-item";
+  fila.className = "nota-item fila-guia";
 
+  const info = document.createElement("div");
+  info.className = "fila-guia-info";
+  const etiqueta = etiquetaDeGuia(guia.titulo);
   const nombre = document.createElement("span");
   nombre.className = "nombre";
-  nombre.textContent = guia.titulo;
-  nombre.title = guia.titulo;
+  nombre.textContent = etiqueta.texto;
 
   const detalle = document.createElement("span");
-  detalle.className = "id";
+  detalle.className = "fila-guia-meta";
+  const cantidad = guia.citas.length;
   detalle.textContent = [
-    guia.tema,
-    guia.citas.length ? `${guia.citas.length} citas` : null,
-    new Date(guia.modificado).toLocaleDateString("es-CL"),
-  ].filter(Boolean).join(" · ");
+    `${cantidad} ${cantidad === 1 ? "cita" : "citas"}`,
+    etiqueta.fecha || new Date(guia.modificado).toLocaleDateString("es-CL"),
+  ].join(" · ");
+  info.append(nombre, detalle);
 
-  fila.append(nombre, detalle);
-  fila.append(enlaceDeGuia(guia, "pdf", "PDF"));
-  fila.append(enlaceDeGuia(guia, "tex", ".tex"));
-  fila.append(enlaceDeGuia(guia, "md", "nota"));
+  const acciones = document.createElement("div");
+  acciones.className = "fila-guia-acciones";
+  acciones.append(
+    enlaceDeGuia(guia, "pdf", "PDF"),
+    enlaceDeGuia(guia, "tex", "TEX"),
+    enlaceDeGuia(guia, "md", "Nota"),
+  );
+  fila.append(info, acciones);
   return fila;
 }
 
@@ -686,7 +850,8 @@ async function armarGuia() {
   const tema = $("#composer-texto").value.trim();
 
   if (!Number.isInteger(courseId)) {
-    nota($("#aviso-composer"), "Elige un ramo", " Primero sincroniza tus ramos en Material.", "mala");
+    abrirMenuComposer(true);
+    nota($("#aviso-composer"), "Elige un ramo", " La guía se arma con el material del ramo que selecciones.");
     return;
   }
   if (!tema) {
@@ -738,9 +903,9 @@ async function armarGuia() {
     ].filter(Boolean).join(", ");
 
     const aviso = $("#aviso-composer");
+    if (r.base) mostrarArchivoDeGuia(r);
     if (r.latex?.ok) {
-      nota(aviso, "Listo.", ` ${detalle}. `, "buena");
-      aviso.append(enlaceDeGuia({ ...r, pdf: true }, "pdf", "abrir el PDF"));
+      nota(aviso, "Guía lista", ` ${detalle}.`, "buena");
     } else {
       // La guia SI se armo: lo que falto es el PDF. Eso no es un error rojo.
       nota(
@@ -754,12 +919,15 @@ async function armarGuia() {
       aviso.append(document.createElement("br"), document.createTextNode(texto));
     }
     pintarExcluidas(r.excluidas);
+    if (r.base && modoEstudiar === "guia") {
+      $("#resultado-guia").scrollIntoView({ block: "nearest" });
+    }
     await cargarGuias();
   } catch (error) {
     avisoDeError($("#aviso-composer"), "No se pudo armar la guia", error);
   } finally {
     boton.disabled = false;
-    boton.textContent = "Armar la guia";
+    boton.textContent = boton.title;
   }
 }
 
@@ -873,7 +1041,8 @@ function turno(quien, texto, { clase = "", citas = [], pasos = [] } = {}) {
   // El vacio explica que hace esto, y deja de hacer falta en cuanto hay un
   // turno: a partir de ahi solo estorba al contenido real.
   $("#chat-vacio").hidden = true;
-  bloque.scrollIntoView({ block: "end", behavior: "smooth" });
+  const lienzo = $("#estudiar-lienzo");
+  lienzo.scrollTop = lienzo.scrollHeight;
   return bloque;
 }
 
@@ -910,25 +1079,47 @@ async function comprobarModelo() {
 
 /** Los selectores de ramo se llenan con lo que hay en el vault. */
 function llenarRamosDelChat(cursos) {
-  const conId = cursos.filter(c => c.course_id);
-  for (const selector of ["#ramo-activo"]) {
-    const select = $(selector);
-    const previo = select.value;
-    select.replaceChildren(...conId.map(c => new Option(c.titulo || c.carpeta, c.course_id)));
-    if (previo && conId.some(c => String(c.course_id) === previo)) select.value = previo;
+  const select = $("#ramo-activo");
+  const previo = select.value;
+  const opciones = cursos.filter(c => c.course_id).map(curso => {
+    const nombre = nombreDeCurso(curso);
+    const periodo = periodoDelCurso(curso.titulo || curso.carpeta);
+    return new Option([nombre, periodo].filter(Boolean).join(" · "), curso.course_id);
+  });
+  select.replaceChildren(new Option("Elige un ramo", ""), ...opciones);
+  if (opciones.some(opcion => opcion.value === previo)) select.value = previo;
+  mostrarConversacion();
+}
+
+function mostrarConversacion() {
+  const chat = estado.chats.get($("#ramo-activo").value);
+  $("#conversacion").replaceChildren();
+  $("#chat-vacio").hidden = false;
+  for (const mensaje of chat?.mensajes || []) {
+    turno(mensaje.role === "user" ? "Tú" : "Ayudante", mensaje.content, mensaje.visual);
   }
-  $("#composer-enviar").disabled = conId.length === 0;
-  $("#composer-enviar").disabled = conId.length === 0;
+  if (chat?.pendiente) turno("Ayudante", "Buscando en tu material…", { clase: "pensando" });
+}
+
+function limpiarChats() {
+  estado.chats.clear();
+  $("#composer-enviar").disabled = false;
+  $("#ramo-activo").value = "";
+  $("#composer-texto").value = "";
+  ocultar($("#aviso-composer"));
+  mostrarConversacion();
 }
 
 async function preguntar() {
   const campo = $("#composer-texto");
   const pregunta = campo.value.trim();
-  const courseId = Number.parseInt($("#ramo-activo").value, 10);
+  const ramo = $("#ramo-activo").value;
+  const courseId = Number.parseInt(ramo, 10);
 
   if (!pregunta) return;
   if (!Number.isInteger(courseId)) {
-    nota($("#aviso-composer"), "Elige un ramo", " Primero sincroniza tus ramos en Material.", "mala");
+    abrirMenuComposer(true);
+    nota($("#aviso-composer"), "Elige un ramo", " El chat responde con el material del ramo que selecciones.");
     return;
   }
 
@@ -936,29 +1127,37 @@ async function preguntar() {
   boton.disabled = true;
   ocultar($("#aviso-composer"));
 
-  turno("Tu", pregunta, { clase: "mio" });
-  estado.chat.push({ role: "user", content: pregunta });
+  const chat = estado.chats.get(ramo) || { mensajes: [], pendiente: false };
+  estado.chats.set(ramo, chat);
+  const historial = chat.mensajes.map(({ role, content }) => ({ role, content }));
+  const visible = () => estado.chats.get(ramo) === chat && $("#ramo-activo").value === ramo;
+  chat.mensajes.push({ role: "user", content: pregunta, visual: { clase: "mio" } });
+  chat.pendiente = true;
   campo.value = "";
-
-  // Dice las dos cosas que hace, porque la segunda puede tardar: busca, mira si
-  // le falta algo para cada parte de la pregunta, y vuelve a buscar si falta.
-  const esperando = turno("Ayudante", "Buscando en tu material y viendo que falta...", { clase: "pensando" });
+  ajustarAlto(campo);
+  mostrarConversacion();
 
   try {
-    const r = await enviar("/api/chat", {
+    const { trabajo } = await enviar("/api/chat", {
       course_id: courseId,
       pregunta,
-      historial: estado.chat.slice(0, -1),
+      historial,
+      segundo_plano: true,
     });
+    let consulta;
+    do {
+      await espera(1500);
+      consulta = await pedir(`/api/trabajo?id=${encodeURIComponent(trabajo)}`);
+    } while (consulta.estado === "corriendo");
+    if (consulta.estado === "fallido") throw new Error(consulta.error);
+    const r = consulta.resultado;
 
-    esperando.remove();
-    turno("Ayudante", r.respuesta, { citas: r.citas || [], pasos: r.pasos || [] });
-    estado.chat.push({ role: "assistant", content: r.respuesta });
+    chat.mensajes.push({ role: "assistant", content: r.respuesta, visual: { citas: r.citas || [], pasos: r.pasos || [] } });
 
     // Si quedo material sin leer por falta de extractor, conviene saberlo: la
     // respuesta pudo salir incompleta por eso y no por el modelo.
     const sinTexto = (r.excluidas || []).filter(e => /sin texto/i.test(e.motivo || "")).length;
-    if (sinTexto) {
+    if (sinTexto && visible()) {
       nota(
         $("#aviso-composer"),
         `${sinTexto} ${sinTexto === 1 ? "archivo quedo" : "archivos quedaron"} fuera por no tener texto extraido.`,
@@ -966,11 +1165,12 @@ async function preguntar() {
       );
     }
   } catch (error) {
-    esperando.remove();
-    avisoDeError($("#aviso-composer"), "No se pudo responder", error);
+    if (visible()) avisoDeError($("#aviso-composer"), "No se pudo responder", error);
   } finally {
-    boton.disabled = false;
-    campo.focus();
+    chat.pendiente = false;
+    if (estado.chats.get(ramo) === chat) boton.disabled = false;
+    if (visible()) mostrarConversacion();
+    if (visible() && !$("#panel-estudiar").hidden && $("#menu-composer").hidden) campo.focus();
   }
 }
 
@@ -1526,14 +1726,7 @@ let modoEstudiar = "preguntar";
 /** El ramo elegido, para el chip, sin tener que abrir el menu. */
 function pintarChipDeRamo() {
   const seleccion = $("#ramo-activo").selectedOptions[0];
-  const texto = $("#chip-ramo-texto");
-  if (!seleccion || !seleccion.value) {
-    texto.textContent = "elige un ramo";
-    $("#chip-ramo").classList.add("chip-aviso");
-    return;
-  }
-  texto.textContent = seleccion.textContent;
-  $("#chip-ramo").classList.remove("chip-aviso");
+  $("#titulo-ramo-estudio").textContent = seleccion?.value ? seleccion.textContent : "Elige un ramo en +";
 }
 
 /**
@@ -1552,16 +1745,8 @@ function pintarChipDeSesion(viva) {
 function abrirMenuComposer(abierto) {
   const menu = $("#menu-composer");
   menu.hidden = !abierto;
-  for (const boton of [$("#composer-mas"), $("#chip-ramo")]) {
-    boton.setAttribute("aria-expanded", String(abierto));
-  }
-  if (abierto) {
-    // Se ancla justo encima del composer, con su altura real: asi no hay un
-    // numero fijo que se desajuste cuando el aviso de abajo aparece o se va.
-    const zona = document.querySelector(".composer-zona");
-    menu.style.bottom = `${zona.offsetHeight + 8}px`;
-    $("#ramo-activo").focus();
-  }
+  $("#composer-mas").setAttribute("aria-expanded", String(abierto));
+  if (abierto) $("#ramo-activo").focus({ preventScroll: true });
 }
 
 /** Cambia de modo. Lo unico que cambia es el verbo, no la barra. */
@@ -1579,9 +1764,11 @@ function ponerModoEstudiar(modo) {
 
   const campo = $("#composer-texto");
   campo.placeholder = modo === "guia"
-    ? "automatas finitos, o: que entra en la prueba 2"
-    : "¿Qué entra en la prueba 2?";
-  $("#composer-enviar").title = modo === "guia" ? "Armar la guía" : "Enviar";
+    ? "Ej. Prepara una guía para la prueba 2"
+    : "¿Qué quieres repasar?";
+  const enviarComposer = $("#composer-enviar");
+  enviarComposer.title = modo === "guia" ? "Armar guía" : "Enviar";
+  enviarComposer.textContent = enviarComposer.title;
   ocultar($("#aviso-composer"));
 
   if (modo === "guia") cargarGuias();
@@ -1597,6 +1784,7 @@ function ajustarAlto(campo) {
 function activarComposer() {
   $("#composer").addEventListener("submit", evento => {
     evento.preventDefault();
+    if ($("#composer-enviar").disabled) return;
     if (modoEstudiar === "guia") armarGuia();
     else preguntar();
   });
@@ -1605,9 +1793,7 @@ function activarComposer() {
     boton.addEventListener("click", () => ponerModoEstudiar(boton.dataset.modoEstudiar));
   }
 
-  for (const boton of [$("#composer-mas"), $("#chip-ramo")]) {
-    boton.addEventListener("click", () => abrirMenuComposer($("#menu-composer").hidden));
-  }
+  $("#composer-mas").addEventListener("click", () => abrirMenuComposer($("#menu-composer").hidden));
   $("#cerrar-menu-composer").addEventListener("click", () => {
     abrirMenuComposer(false);
     $("#composer-texto").focus();
@@ -1617,12 +1803,11 @@ function activarComposer() {
 
   $("#ramo-activo").addEventListener("change", () => {
     pintarChipDeRamo();
-    // Cambiar de ramo cambia de que se esta hablando, asi que la conversacion
-    // anterior deja de tener sentido como contexto. Se avisa en vez de
-    // arrastrarla en silencio.
-    if (estado.chat?.length) {
-      nota($("#aviso-composer"), "Cambiaste de ramo.",
-        " La conversación anterior sigue en pantalla, pero las respuestas nuevas salen del material de este ramo.");
+    mostrarConversacion();
+    if (modoEstudiar === "preguntar") {
+      ocultar($("#aviso-composer"));
+      abrirMenuComposer(false);
+      $("#composer-texto").focus();
     }
   });
 
@@ -1652,7 +1837,6 @@ function activarComposer() {
     if (menu.hidden) return;
     if (menu.contains(evento.target)) return;
     if ($("#composer-mas").contains(evento.target)) return;
-    if ($("#chip-ramo").contains(evento.target)) return;
     abrirMenuComposer(false);
   });
 }
@@ -1678,11 +1862,7 @@ function activarNavegacion() {
       boton.classList.add("activa");
       boton.setAttribute("aria-current", "page");
       $(`#panel-${boton.dataset.panel}`).hidden = false;
-      if (boton.dataset.panel === "material" && !$("#vista-ramo").hidden) {
-        $("#vista-ramo").hidden = true;
-        $("#vista-cursos").hidden = false;
-        estado.ramoAbierto = null;
-      }
+      if (boton.dataset.panel === "material") mostrarTablero();
       if (boton.dataset.panel === "usuarios") cargarUsuarios();
       if (boton.dataset.panel === "adopcion") cargarAdopcion();
       if (boton.dataset.panel === "estudiar") {
@@ -1692,7 +1872,7 @@ function activarNavegacion() {
         // El campo recibe el foco al entrar: a esta pantalla se viene a
         // escribir, y hacer que ademas haya que pulsar el campo es un clic que
         // no aporta nada.
-        $("#composer-texto").focus();
+        $("#composer-texto").focus({ preventScroll: true });
       }
       if (boton.dataset.panel === "tareas") verPendientes();
     });
@@ -1719,7 +1899,9 @@ function activarNavegacion() {
 function activarPliegue() {
   const app = $("#app");
   const boton = $("#plegar");
-  if (localStorage.getItem("lateral") === "plegada") app.classList.add("plegada");
+  const guardado = localStorage.getItem("lateral");
+  const plegada = guardado === null ? matchMedia("(max-width: 820px)").matches : guardado === "plegada";
+  app.classList.toggle("plegada", plegada);
 
   const pintar = () => {
     const abierta = !app.classList.contains("plegada");
@@ -1793,31 +1975,33 @@ function inicio() {
   $("#form-acceso").addEventListener("submit", enviarAcceso);
   $("#salir").addEventListener("click", salir);
   $("#recargar").addEventListener("click", cargarMaterial);
+  $("#buscar-ramo").addEventListener("input", filtrarRamos);
+  $("#anio-ramos").addEventListener("change", filtrarRamos);
+  $("#volver-al-tablero").addEventListener("click", () => {
+    const seleccionado = $("#cursos").querySelector('[aria-current="true"]:not([hidden])');
+    mostrarTablero();
+    (seleccionado || $("#buscar-ramo")).focus();
+  });
+  $("#estudiar-este-ramo").addEventListener("click", () => {
+    $("#ramo-activo").value = String(estado.ramoAbierto);
+    ponerModoEstudiar("preguntar");
+    mostrarConversacion();
+    irAPanel("estudiar");
+  });
+  $("#buscar-material").addEventListener("input", filtrarMaterial);
+  $("#tipo-material").addEventListener("change", filtrarMaterial);
   $("#sincronizar").addEventListener("click", sincronizar);
   $("#abrir-entregas").addEventListener("click", () => irAPanel("tareas"));
-  $("#volver-cursos").addEventListener("click", () => {
-    $("#vista-ramo").hidden = true;
-    $("#vista-cursos").hidden = false;
-    estado.ramoAbierto = null;
-    window.scrollTo({ top: 0, behavior: "auto" });
-  });
   activarComposer();
   $("#limpiar-chat").addEventListener("click", () => {
-    estado.chat = [];
-    $("#conversacion").replaceChildren();
-    $("#chat-vacio").hidden = false;
+    const ramo = $("#ramo-activo").value;
+    if (estado.chats.get(ramo)?.pendiente) return;
+    estado.chats.delete(ramo);
+    mostrarConversacion();
     ocultar($("#aviso-composer"));
     abrirMenuComposer(false);
   });
-  $("#composer-enviar").addEventListener("click", armarGuia);
   $("#recargar-guias").addEventListener("click", cargarGuias);
-  // Enter en el tema arma la guia: es un formulario de un campo, en la practica.
-  $("#composer-texto").addEventListener("keydown", evento => {
-    if (evento.key === "Enter") {
-      evento.preventDefault();
-      armarGuia();
-    }
-  });
   $("#guardar-cookie").addEventListener("click", guardarCookie);
   $("#probar-cookie").addEventListener("click", probarCookie);
   $("#crear-usuario").addEventListener("click", crearUsuario);

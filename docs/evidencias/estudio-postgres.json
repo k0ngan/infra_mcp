@@ -1,0 +1,317 @@
+{
+  "motor": "postgresql",
+  "adjuntos": 138,
+  "fuentes_antes": 120,
+  "fuentes_despues": 120,
+  "pasajes": 5456,
+  "pasajes_pagina_o_lamina": 5424,
+  "errores_extraccion": 0,
+  "reindexacion_s": 53.644,
+  "indice_identico": true,
+  "consultas": 5,
+  "con_resultados": 5,
+  "p95_ms": 15.271,
+  "p95_lineal_ms": 10.938,
+  "muestras": [
+    {
+      "consulta": "automata finito",
+      "repeticion": 1,
+      "postgres_ms": 15.27140899997903,
+      "barrido_ms": 7.8029919968685135
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 2,
+      "postgres_ms": 12.517157003458124,
+      "barrido_ms": 7.168900003307499
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 3,
+      "postgres_ms": 11.450340003648307,
+      "barrido_ms": 7.083871998474933
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 4,
+      "postgres_ms": 12.04719099769136,
+      "barrido_ms": 8.506902995577548
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 5,
+      "postgres_ms": 12.824148005165625,
+      "barrido_ms": 7.508413000323344
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 6,
+      "postgres_ms": 12.42182799614966,
+      "barrido_ms": 7.460444001480937
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 7,
+      "postgres_ms": 12.62245300313225,
+      "barrido_ms": 8.187588005966973
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 8,
+      "postgres_ms": 11.80855499842437,
+      "barrido_ms": 7.2338910031248815
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 9,
+      "postgres_ms": 11.53344300109893,
+      "barrido_ms": 7.266742002684623
+    },
+    {
+      "consulta": "automata finito",
+      "repeticion": 10,
+      "postgres_ms": 11.790483004006092,
+      "barrido_ms": 7.677998997678515
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 1,
+      "postgres_ms": 12.438900994311552,
+      "barrido_ms": 5.669384998327587
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 2,
+      "postgres_ms": 11.561045001144521,
+      "barrido_ms": 5.384003998187836
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 3,
+      "postgres_ms": 11.21800699911546,
+      "barrido_ms": 5.4004739940864965
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 4,
+      "postgres_ms": 10.770521002996247,
+      "barrido_ms": 5.214076998527162
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 5,
+      "postgres_ms": 11.80030099931173,
+      "barrido_ms": 5.388662997575011
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 6,
+      "postgres_ms": 12.650003998714965,
+      "barrido_ms": 5.597452000074554
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 7,
+      "postgres_ms": 11.963885997829493,
+      "barrido_ms": 5.570897999859881
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 8,
+      "postgres_ms": 11.768566000682767,
+      "barrido_ms": 5.818532998091541
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 9,
+      "postgres_ms": 11.5301650002948,
+      "barrido_ms": 6.3078370003495365
+    },
+    {
+      "consulta": "gramatica",
+      "repeticion": 10,
+      "postgres_ms": 10.736317999544553,
+      "barrido_ms": 5.209839000599459
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 1,
+      "postgres_ms": 14.588615995307919,
+      "barrido_ms": 10.25016399944434
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 2,
+      "postgres_ms": 15.97137199860299,
+      "barrido_ms": 10.938024999632034
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 3,
+      "postgres_ms": 12.651387994992547,
+      "barrido_ms": 10.233581000647973
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 4,
+      "postgres_ms": 12.89659200119786,
+      "barrido_ms": 9.952018001058605
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 5,
+      "postgres_ms": 17.20538199879229,
+      "barrido_ms": 11.449267003627028
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 6,
+      "postgres_ms": 14.25297099922318,
+      "barrido_ms": 10.03758000297239
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 7,
+      "postgres_ms": 13.94831899960991,
+      "barrido_ms": 11.202215995581355
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 8,
+      "postgres_ms": 14.64845900045475,
+      "barrido_ms": 9.299710000050254
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 9,
+      "postgres_ms": 12.224981997860596,
+      "barrido_ms": 8.858549997967202
+    },
+    {
+      "consulta": "expresion regular",
+      "repeticion": 10,
+      "postgres_ms": 11.108471000625286,
+      "barrido_ms": 8.705594002094585
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 1,
+      "postgres_ms": 11.814234996563755,
+      "barrido_ms": 7.855980999011081
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 2,
+      "postgres_ms": 12.026040996715892,
+      "barrido_ms": 7.453390004229732
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 3,
+      "postgres_ms": 12.343392998445779,
+      "barrido_ms": 7.339878000493627
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 4,
+      "postgres_ms": 13.994519998959731,
+      "barrido_ms": 7.763328998407815
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 5,
+      "postgres_ms": 11.775354003475513,
+      "barrido_ms": 7.49383500078693
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 6,
+      "postgres_ms": 12.135460994613823,
+      "barrido_ms": 7.377302994427737
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 7,
+      "postgres_ms": 12.655213999096304,
+      "barrido_ms": 7.650468003703281
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 8,
+      "postgres_ms": 12.856650006142445,
+      "barrido_ms": 7.589173001179006
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 9,
+      "postgres_ms": 12.325169001996983,
+      "barrido_ms": 9.128621997660957
+    },
+    {
+      "consulta": "lenguaje formal",
+      "repeticion": 10,
+      "postgres_ms": 12.693976001173723,
+      "barrido_ms": 8.031161996768788
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 1,
+      "postgres_ms": 13.101479999022558,
+      "barrido_ms": 5.039602001488674
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 2,
+      "postgres_ms": 10.89783399947919,
+      "barrido_ms": 4.96141699841246
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 3,
+      "postgres_ms": 11.093639004684519,
+      "barrido_ms": 5.017932002374437
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 4,
+      "postgres_ms": 11.669828003505245,
+      "barrido_ms": 5.049630002758931
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 5,
+      "postgres_ms": 10.794306006573606,
+      "barrido_ms": 5.200892002903856
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 6,
+      "postgres_ms": 11.795913000241853,
+      "barrido_ms": 5.335433001164347
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 7,
+      "postgres_ms": 14.758744000573643,
+      "barrido_ms": 5.841190999490209
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 8,
+      "postgres_ms": 12.804508005501702,
+      "barrido_ms": 5.309494001267012
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 9,
+      "postgres_ms": 10.817684997164179,
+      "barrido_ms": 5.285804996674415
+    },
+    {
+      "consulta": "grafos",
+      "repeticion": 10,
+      "postgres_ms": 11.051394998503383,
+      "barrido_ms": 5.0701380023383535
+    }
+  ]
+}

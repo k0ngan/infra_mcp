@@ -293,7 +293,38 @@ export function selloDeFecha(cuando = new Date()) {
  * modelo produce cuando se le pide prosa, y los extractos literales tambien
  * caen bien en ese molde.
  */
-export function cuerpoALatex(texto) {
+const COMANDOS_DE_FORMULA = new Set(
+  ("frac dfrac tfrac sqrt partial theta vartheta phi varphi pi alpha beta gamma rho mu lambda epsilon varepsilon " +
+    "delta Delta Phi Gamma Theta Lambda Pi Psi Omega omega sigma Sigma tau kappa nabla cdot times sin cos tan ln log exp sum int iint oint lim " +
+    "infty pm mp le leq ge geq neq approx equiv propto vec hat widehat bar overline imath jmath perp parallel " +
+    "lVert rVert langle rangle mathrm mathbf mathit mathcal mathbb quad qquad to rightarrow leftarrow").split(" "),
+);
+
+function formulaSimple(formula) {
+  if (!formula || formula.length > 600 || /\^\^/.test(formula)) return false;
+  const comandos = [...formula.matchAll(/\\([a-zA-Z]+|[,;! ])/g)];
+  if (comandos.some(([, comando]) => !/^[,;! ]$/.test(comando) && !COMANDOS_DE_FORMULA.has(comando))) return false;
+  const resto = formula.replace(/\\(?:[a-zA-Z]+|[,;! ])/g, "");
+  if (!/^[a-zA-Z0-9\s{}_^+*/=<>.,:;()|'\[\]-]*$/.test(resto)) return false;
+  let grupos = 0;
+  for (const letra of resto) {
+    if (letra === "{") grupos += 1;
+    if (letra === "}" && --grupos < 0) return false;
+  }
+  return grupos === 0;
+}
+
+function prosaConFormulas(texto) {
+  return texto.split(/(\$[^$\r\n]+\$|\\\([^\r\n]+?\\\))/g).map((trozo, indice) => {
+    if (indice % 2 === 0) return escaparLatex(trozo);
+    const margen = trozo.startsWith("$") ? 1 : 2;
+    const formula = trozo.slice(margen, -margen).trim().replace(/′/g, "'");
+    return formulaSimple(formula) ? `\\(${formula}\\)` : escaparLatex(trozo);
+  }).join("");
+}
+
+export function cuerpoALatex(texto, { formulas = true } = {}) {
+  const renderizar = formulas ? prosaConFormulas : escaparLatex;
   const lineas = String(texto || "").replace(/\r\n/g, "\n").split("\n");
   const partes = [];
 
@@ -318,11 +349,12 @@ export function cuerpoALatex(texto) {
   let parrafo = [];
   const cerrarParrafo = () => {
     if (!parrafo.length) return;
-    partes.push(escaparLatex(parrafo.join(" ")));
+    partes.push(renderizar(parrafo.join(" ")));
     parrafo = [];
   };
 
-  for (const linea of lineas) {
+  for (let indice = 0; indice < lineas.length; indice += 1) {
+    const linea = lineas[indice];
     const limpia = linea.trim();
     if (!limpia) {
       cerrarParrafo();
@@ -330,10 +362,28 @@ export function cuerpoALatex(texto) {
       continue;
     }
 
+    const abre = formulas && /^(?:\$\$|\\\[)/.exec(limpia)?.[0];
+    if (abre) {
+      const cierra = abre === "$$" ? "$$" : "\\]";
+      let formula = limpia.slice(abre.length);
+      let fin = indice;
+      while (!formula.trimEnd().endsWith(cierra) && fin + 1 < lineas.length && lineas[fin + 1].trim()) {
+        formula += ` ${lineas[++fin].trim()}`;
+      }
+      if (formula.trimEnd().endsWith(cierra)) {
+        const contenido = formula.trimEnd().slice(0, -cierra.length).trim().replace(/′/g, "'");
+        cerrarParrafo();
+        cerrarVinetas();
+        partes.push(formulaSimple(contenido) ? `\\[${contenido}\\]` : escaparLatex(abre + formula));
+        indice = fin;
+        continue;
+      }
+    }
+
     const vineta = limpia.match(/^[-*•]\s+(.*)$/);
     if (vineta) {
       cerrarParrafo();
-      (vinetas ||= []).push(escaparLatex(vineta[1]));
+      (vinetas ||= []).push(renderizar(vineta[1]));
       continue;
     }
     cerrarVinetas();
@@ -357,7 +407,7 @@ function preambulo(motor) {
     // caracteres como la comilla doble, y esto es texto generado. Desactivarlos
     // quita una familia entera de sorpresas.
     "\\usepackage[spanish,es-noshorthands]{babel}",
-    "\\usepackage[margin=2.2cm,headheight=15pt]{geometry}",
+    "\\usepackage[top=2.3cm,bottom=2.2cm,left=2.5cm,right=2.5cm,headheight=15pt]{geometry}",
     "\\usepackage{amsmath,amssymb}",
     // Sin enumitem ni booktabs a proposito: viven en texlive-latex-extra, que
     // son cientos de megas mas en la imagen del contenedor. El espaciado de las
@@ -366,12 +416,13 @@ function preambulo(motor) {
     "\\usepackage{fancyhdr}",
     "\\usepackage[hidelinks]{hyperref}",
     "",
-    "\\definecolor{utemazul}{HTML}{004E9A}",
-    "\\definecolor{utemverde}{HTML}{7AB82F}",
-    "\\definecolor{apagado}{HTML}{52616D}",
+    "\\definecolor{utemazul}{HTML}{17385B}",
+    "\\definecolor{apagado}{HTML}{47576A}",
     "",
     "\\setlength{\\parindent}{0pt}",
-    "\\setlength{\\parskip}{5pt}",
+    "\\setlength{\\parskip}{7pt plus 1pt}",
+    "\\setlength{\\emergencystretch}{2em}",
+    "\\linespread{1.08}",
     "\\renewcommand{\\contentsname}{Contenido}",
   ].join("\n");
 }
@@ -395,6 +446,7 @@ export function documentoDeGuia({
   modelo = null,
   generado = new Date(),
   avisos = [],
+  formulas = true,
   motor = MOTOR_POR_DEFECTO,
 } = {}) {
   if (!Array.isArray(secciones) || secciones.length === 0) {
@@ -409,20 +461,19 @@ export function documentoDeGuia({
   lineas.push(
     "\\pagestyle{fancy}",
     "\\fancyhf{}",
-    `\\fancyhead[L]{\\small\\color{apagado} ${escaparLatex(nombreRamo.slice(0, 60))}}`,
-    "\\fancyhead[R]{\\small\\color{apagado} Guia de estudio}",
-    "\\fancyfoot[C]{\\thepage}",
-    "\\renewcommand{\\headrulewidth}{0.3pt}",
+    "\\fancyhead[L]{\\footnotesize\\sffamily\\color{apagado} UTEM}",
+    "\\fancyhead[R]{\\footnotesize\\sffamily\\color{apagado} Guía de estudio}",
+    "\\fancyfoot[R]{\\small\\sffamily\\color{apagado}\\thepage}",
+    "\\renewcommand{\\headrulewidth}{0.25pt}",
     "",
     "\\begin{document}",
     "",
-    "\\begin{center}",
-    "{\\small\\color{apagado} Universidad Tecnologica Metropolitana}\\par\\vspace{6pt}",
-    `{\\Huge\\bfseries\\color{utemazul} ${escaparLatex(titulo)}}\\par\\vspace{8pt}`,
-    `{\\Large ${escaparLatex(nombreRamo)}}\\par\\vspace{4pt}`,
+    "\\begin{flushleft}",
+    `{\\small\\sffamily\\color{apagado} ${escaparLatex(nombreRamo)}}\\par\\vspace{6pt}`,
+    `{\\LARGE\\sffamily\\bfseries\\color{utemazul} ${escaparLatex(titulo)}}\\par\\vspace{4pt}`,
   );
 
-  if (tema) lineas.push(`{\\large Tema: ${escaparLatex(tema)}}\\par\\vspace{4pt}`);
+  if (tema) lineas.push(`{\\small Tema: ${escaparLatex(tema)}}\\par`);
 
   const cuando = [fechaEnPalabras(fechaPrueba), hora, sala].filter(Boolean);
   if (cuando.length) {
@@ -430,9 +481,9 @@ export function documentoDeGuia({
   }
 
   lineas.push(
-    "\\vspace{4pt}{\\color{utemverde}\\rule{0.42\\linewidth}{1.4pt}}\\par\\vspace{8pt}",
-    `{\\small\\color{apagado} Armada el ${escaparLatex(selloDeFecha(generado))} solo con el material sincronizado de este ramo.}`,
-    "\\end{center}",
+    `{\\footnotesize\\sffamily\\color{apagado} ${escaparLatex(selloDeFecha(generado))}}\\par\\vspace{10pt}`,
+    "{\\color{utemazul}\\rule{\\linewidth}{0.8pt}}",
+    "\\end{flushleft}",
     "",
   );
 
@@ -440,7 +491,7 @@ export function documentoDeGuia({
 
   for (const seccion of secciones) {
     lineas.push(`\\section{${escaparLatex(seccion.encabezado)}}`, "");
-    lineas.push(cuerpoALatex(seccion.cuerpo), "");
+    lineas.push(cuerpoALatex(seccion.cuerpo, { formulas: formulas && seccion.origen !== "extracto" }), "");
     const fuentes = (seccion.fuentes || []).map(c => `\\texttt{${escaparLatex(c)}}`).join(", ");
     if (fuentes) {
       lineas.push(`\\par\\smallskip{\\footnotesize\\color{apagado} Fuentes: ${fuentes}}`, "");
@@ -466,7 +517,7 @@ export function documentoDeGuia({
       "paginas, modulos y adjuntos con texto extraido de este ramo. Las secciones y las citas las " +
       "decidio la plataforma; " +
       (modelo
-        ? `el modelo local (${modelo}) solo redacto la prosa. `
+        ? `el modelo ${modelo} redactó la prosa. `
         : "no se uso ningun modelo: las secciones son extractos literales de tu material. ") +
       "Si algo no estaba en tu material, no esta aca.",
     ),
@@ -492,7 +543,7 @@ export function documentoDeGuia({
  * del contenedor la distribucion es TeX Live.
  */
 export function argumentosDe(rutaMotor, nombreTex = NOMBRE_TEX) {
-  const argumentos = ["-interaction=nonstopmode", "-halt-on-error", "-file-line-error"];
+  const argumentos = ["-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-no-shell-escape"];
   if (/miktex/i.test(String(rutaMotor || ""))) argumentos.push("-disable-installer");
   argumentos.push(nombreTex);
   return argumentos;

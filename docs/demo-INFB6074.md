@@ -15,7 +15,7 @@ El flujo público se comprobó por HTTP. Una demostración de aporte autenticado
 1. Abrir `http://127.0.0.1:8080` e ingresar con la cuenta propia. En Material, elegir Grafos y Lenguajes Formales.
 2. Con una sesión vigente de Canvas, sincronizar el ramo y verificar el estado del trabajo. Si Canvas responde 401, renovar la sesión fuera de pantalla y repetir. El ensayo registrado obtuvo 401 y continuó con el material existente en el vault.
 3. Generar una guía de dos secciones sobre autómatas finitos, abrir el PDF y revisar las citas. En el ensayo se produjeron [dos secciones, dos citas y dos fuentes con procedencia](evidencias/demo-grafos.json).
-4. Explicar que la guía recupera sus fuentes mediante el MCP. El índice FTS5 se construyó para el ensayo por lotes y registra metadatos de procedencia. Presentar la [medición de Grafos y sus comandos de reproducción](fase3.md).
+4. Explicar que la guía recupera sus fuentes mediante el MCP. El lote experimental registra la procedencia en PostgreSQL. Presentar la [medición de Grafos y sus comandos de reproducción](fase3.md).
 5. Al cerrar, mostrar cómo el permiso de publicación de la biblioteca separa sus aportes públicos del material privado de estudio.
 
 ## Reproducción del experimento
