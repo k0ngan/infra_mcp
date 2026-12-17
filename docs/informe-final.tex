@@ -55,18 +55,19 @@ El lector de la biblioteca busca por tema, ramo, semestre o tipo y abre una vist
 La biblioteca reúne archivos, páginas y enunciados de varios semestres. La medición usó un catálogo de 758 recursos publicados. El ensayo privado usó los 138 adjuntos descargados del ramo Grafos y Lenguajes Formales (Canvas 31151), incluidos documentos en distintos formatos. De ellos, 120 pudieron aportar pasajes citables. En ambos flujos hay lecturas interactivas y trabajos más costosos que ocurren en momentos distintos. El catálogo se reconstruye mediante el archivador. En estudio la sincronización se solicita por ramo y el índice experimental se reconstruye con un lote explícito. El ensayo reporta el volumen observado y las repeticiones ejecutadas. La demanda futura por usuario y las tasas de ingreso de material quedaron sin cuantificar.
 
 \section{Aplicación de los contenidos de INFB6074}
-Las actividades de la Prueba N.\textsuperscript{o} 1 aportaron procedimientos de diseño y de evaluación que se trasladaron al problema de material académico. La Tabla~\ref{tab:curso} relaciona cada contenido con una decisión observable del proyecto final.
+La Biblioteca Pública UTEM y la Página de Estudio aplican cuatro contenidos de INFB6074 al manejo de material académico. La Tabla~\ref{tab:curso} relaciona cada contenido con los componentes usados y la evidencia obtenida en el proyecto.
 
 \begin{table}[htbp]
-\caption{Aplicación de las actividades del curso y evidencia del proyecto.}
+\caption{Contenidos de INFB6074 aplicados en el proyecto final.}
 \label{tab:curso}
 \footnotesize
 \begin{tabularx}{\linewidth}{@{}p{.19\linewidth}YY@{}}
-\toprule Actividad & Aplicación en el proyecto final & Evidencia y alcance \\
+\toprule Contenido & Aplicación en el proyecto final & Evidencia y alcance \\
 \midrule
-3. Big Data y persistencia & La práctica separó archivos de entrada, cómputo por lotes y consulta SQL con MinIO, Spark y PostgreSQL. El proyecto aplica esa separación al vault, la extracción con Python, el formato columnar Parquet y el índice SQL. & \path{estudio-postgres.json} verifica preservación de identificadores y reconstrucción. El corpus medido y el equipo único justificaron el lote local con PyArrow. Spark y MinIO quedaron en la práctica de referencia. \\
-4. IA local como servicio & La práctica conectó una interfaz y un cliente HTTP a Ollama, con persistencia de pesos y pruebas de inferencia. En el proyecto la web consume un servicio de modelos por API y prepara las fuentes antes de enviar el contexto. & \path{demo-grafos.json} registra dos secciones redactadas y un PDF con citas. La medición del buscador es independiente de la inferencia y de la carga de pesos en memoria. \\
-5. IoT, eventos y recuperación & La práctica de Kafka verificó identificadores entre productor y consumidor y observó el atraso durante una interrupción. El proyecto recupera ese criterio de integridad al comparar claves de fuente y hashes de las reconstrucciones y al verificar el cambio de generación del catálogo. & La carga académica se procesa por sincronización y lotes. Kafka y la telemetría son antecedentes del curso. La recuperación del consumidor ensayada en la práctica no se transfiere como resultado del proyecto. \\
+Contenedores y redes & Docker Compose orquesta la aplicación, el archivador, Nginx y PostgreSQL. El archivador accede a los originales sin red y Nginx sirve las vistas publicadas. & Compose y los Dockerfiles documentan redes, montajes y versiones. Las 50 respuestas pareadas verifican la ruta local de consulta a través de Nginx. \\
+Procesamiento por lotes y persistencia & Python extrae los adjuntos del vault, PyArrow escribe Parquet particionado y PostgreSQL indexa los pasajes para consulta por ramo y corrida. & \path{estudio-postgres.json} registra 5.456 pasajes, 120 identificadores citables preservados y la reconstrucción con la misma huella lógica. \\
+IA como servicio & La aplicación selecciona los pasajes por sección y los envía al modelo por API. La configuración admite Ollama. La guía se compone en LaTeX y se compila a PDF. & \path{demo-grafos.json} registra dos secciones redactadas con el modelo y dos citas en la guía compilada. \\
+Integridad y evaluación experimental & La biblioteca promueve una generación del índice mediante una transacción. En estudio se compara la huella lógica del corpus reconstruido y se mide el p95 de búsqueda. & Los registros documentan la concordancia por Nginx y la repetición del lote. Las métricas corresponden al entorno local y al corpus medido. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -357,7 +358,7 @@ Las pruebas siguientes deben renovar la sesión de Canvas para verificar sincron
 
 \begin{itemize}
 \item UTEM. \emph{Proyecto final de Infraestructura para Ciencia de Datos}. Enunciado y rúbricas de INFB6074, segundo semestre de 2026, secciones 2, 5 a 9 y 14 a 16.
-\item Pinto Abraham, F. A. \emph{Plataforma web de estudio}. Anteproyecto de la Prueba N.\textsuperscript{o} 1, INFB6074, 2026. Actividades asociadas de Big Data, IA local e IoT.
+\item Pinto Abraham, F. A. \emph{Plataforma web de estudio}. Anteproyecto semestral, INFB6074, 2026. Fuente de los objetivos, las metas y la carta Gantt inicial.
 \item \href{https://github.com/k0ngan/infra_mcp}{Repositorio de la plataforma}. Compose, implementación, procedimientos, presentación y registros de las mediciones. El código propio se distribuye bajo licencia MIT. El material académico conserva sus permisos originales.
 \end{itemize}
 
