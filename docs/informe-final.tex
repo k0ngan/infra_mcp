@@ -1,14 +1,22 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[utf8]{inputenc}
 \usepackage[spanish]{babel}
 \usepackage[margin=2.3cm]{geometry}
 \usepackage{amsmath,booktabs,tabularx,array,xcolor}
 \usepackage[hidelinks]{hyperref}
+\input{glyphtounicode}
+\pdfgentounicode=1
 \definecolor{petroleo}{HTML}{087B67}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\setcounter{tocdepth}{1}
+\renewcommand{\topfraction}{.85}
+\renewcommand{\bottomfraction}{.75}
+\renewcommand{\textfraction}{.12}
 \renewcommand{\arraystretch}{1.22}
 \begin{document}
 \begin{titlepage}
@@ -28,6 +36,8 @@
 {Segundo semestre de 2026\par}
 \vfill
 \end{titlepage}
+\tableofcontents
+\clearpage
 
 \section{Resumen}
 La entrega integra dos servicios para el material académico de la UTEM. La Biblioteca Pública UTEM conserva y publica recursos autorizados para búsqueda, filtros y vistas previas. La Página de Estudio sincroniza material en un espacio privado por usuario y genera guías PDF con citas. Ambas usan infraestructura Docker y componentes de persistencia y acceso a Canvas. La publicación tiene un flujo de autorización propio.
@@ -39,10 +49,49 @@ Los recursos de una asignatura quedan repartidos entre archivos, anuncios, tarea
 
 El objetivo de infraestructura es sostener ambos flujos con separación de acceso, procedencia verificable y mediciones reproducibles. El ensayo cubre el catálogo público local y el vault autorizado de un ramo. Quedan fuera del alcance medido la concurrencia, el rendimiento por Internet y la evaluación pedagógica.
 
+\subsection{Usuarios, datos y carga observada}
+El lector de la biblioteca busca por tema, ramo, semestre o tipo y abre una vista previa. El colaborador institucional autoriza el aporte de material. En la Página de Estudio, cada estudiante consulta su propio vault y genera una guía para el ramo seleccionado. Así, el proyecto debe sostener búsquedas públicas de baja latencia y procesamiento privado con identificación del origen de cada fuente.
+
+La biblioteca reúne archivos, páginas y enunciados de varios semestres. La medición usó un catálogo de 758 recursos publicados. El ensayo privado usó los 138 adjuntos descargados del ramo Grafos y Lenguajes Formales (Canvas 31151), incluidos documentos en distintos formatos. De ellos, 120 pudieron aportar pasajes citables. En ambos flujos hay lecturas interactivas y trabajos más costosos que ocurren en momentos distintos. El catálogo se reconstruye mediante el archivador. En estudio la sincronización se solicita por ramo y el índice experimental se reconstruye con un lote explícito. El ensayo reporta el volumen observado y las repeticiones ejecutadas. La demanda futura por usuario y las tasas de ingreso de material quedaron sin cuantificar.
+
+\section{Aplicación de los contenidos de INFB6074}
+Las actividades de la Prueba N.\textsuperscript{o} 1 aportaron procedimientos de diseño y de evaluación que se trasladaron al problema de material académico. La Tabla~\ref{tab:curso} relaciona cada contenido con una decisión observable del proyecto final.
+
+\begin{table}[htbp]
+\caption{Aplicación de las actividades del curso y evidencia del proyecto.}
+\label{tab:curso}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.19\linewidth}YY@{}}
+\toprule Actividad & Aplicación en el proyecto final & Evidencia y alcance \\
+\midrule
+3. Big Data y persistencia & La práctica separó archivos de entrada, cómputo por lotes y consulta SQL con MinIO, Spark y PostgreSQL. El proyecto aplica esa separación al vault, la extracción con Python, el formato columnar Parquet y el índice SQL. & \path{estudio-postgres.json} verifica preservación de identificadores y reconstrucción. El corpus medido y el equipo único justificaron el lote local con PyArrow. Spark y MinIO quedaron en la práctica de referencia. \\
+4. IA local como servicio & La práctica conectó una interfaz y un cliente HTTP a Ollama, con persistencia de pesos y pruebas de inferencia. En el proyecto la web consume un servicio de modelos por API y prepara las fuentes antes de enviar el contexto. & \path{demo-grafos.json} registra dos secciones redactadas y un PDF con citas. La medición del buscador es independiente de la inferencia y de la carga de pesos en memoria. \\
+5. IoT, eventos y recuperación & La práctica de Kafka verificó identificadores entre productor y consumidor y observó el atraso durante una interrupción. El proyecto recupera ese criterio de integridad al comparar claves de fuente y hashes de las reconstrucciones y al verificar el cambio de generación del catálogo. & La carga académica se procesa por sincronización y lotes. Kafka y la telemetría son antecedentes del curso. La recuperación del consumidor ensayada en la práctica no se transfiere como resultado del proyecto. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Arquitectura compartida y límites de publicación}
 Docker Compose ejecuta la web, el servicio de datos, PostgreSQL y los servicios de la biblioteca. La entrada web sirve la página de estudio, mientras Nginx de la biblioteca sirve el catálogo público y las vistas. El MCP permite acceso autorizado a Canvas. PostgreSQL conserva datos operativos de ambos subsistemas en sus esquemas. Los documentos privados de estudio permanecen en el vault por usuario. Los aportes aptos para publicación pasan por su propio proceso de permiso, selección y archivo antes de entrar al catálogo público.
 
-\clearpage
+\subsection{Servicios, versiones y persistencia}
+\begin{table}[htbp]
+\caption{Inventario técnico del despliegue local. Fuente documental en Docker Compose, Dockerfiles y dependencias fijadas del repositorio.}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
+\toprule Componente & Tecnología y función & Estado persistente o interfaz \\
+\midrule
+Aplicación web y aportes & Node.js. La web se construye desde \texttt{node:24-slim}. El conector MCP se fija al commit \texttt{5a87af8}. & Aplicación en loopback \texttt{:8080}. Vaults y archivos generados se montan por separado de la imagen. El MCP se comunica con Canvas por HTTPS. \\
+Datos y administración & PostgreSQL 16, servicio HTTP en Python 3.13 con psycopg 3.3.9 y pool de conexiones. pgAdmin 9.19 para inspección. & Volumen \texttt{datos-postgres}. La base usa la red interna \texttt{datos-red}. pgAdmin es opcional y expone \texttt{:5050} en loopback. \\
+Biblioteca & Archivador en Python 3.13 Alpine y Nginx Alpine como entrada de lectura. & Volúmenes diferenciados para archivo, catálogo y aportes. Nginx ofrece el catálogo en loopback \texttt{:8788} en el ensayo. \\
+Lote privado & Python 3.13, PyArrow 21.0.0, PyMuPDF 1.26.5, python-docx 1.2.0 y python-pptx 1.0.2. & Lee adjuntos del vault, guarda Parquet en \path{salida/estudio} e inserta el índice derivado en \path{estudio.pasajes}. \\
+Inferencia y PDF & Ollama 0.40.18 en Compose o servidor compatible con Chat Completions. \texttt{pdflatex} compila la guía. & La opción Ollama monta los pesos y puede acceder a GPU. El servidor de modelos recibe por HTTP los pasajes seleccionados. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+PostgreSQL separa el índice y las cuentas de biblioteca en el esquema \texttt{biblioteca}, los datos operativos de la web en \texttt{plataforma} y los pasajes experimentales en \texttt{estudio}. Los archivos originales y los PDF se conservan en almacenamiento de archivos. El servicio \texttt{datos} ofrece operaciones parametrizadas por HTTP a la web y al proxy. El lote privado usa psycopg para cargar y medir su índice. Las migraciones SQL numeradas registran qué cambios se aplicaron y verifican la huella del archivo aplicado antes de seguir. Mantener imágenes definidas y dependencias fijadas facilita repetir el despliegue. Algunas imágenes base usan etiquetas de versión mayor o variante que pueden cambiar al reconstruir.
+
 
 \section{Biblioteca Pública UTEM}
 \subsection{Requerimientos y criterios}
@@ -60,9 +109,8 @@ RN2 & Mantener acotada la latencia de consulta. & p95 por Nginx inferior a 300 m
 
 Los umbrales de RN1 y RN2 son criterios operativos de esta entrega. El primero exige que el proxy preserve contenido y orden. El segundo fija un presupuesto local para la consulta interactiva y excluye la latencia de Internet.
 
-\clearpage
 \subsection{Arquitectura implementada}
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \small
 \setlength{\fboxsep}{7pt}
@@ -78,6 +126,14 @@ Compose mantiene al archivador en \texttt{network\_mode: none}. El archivador le
 
 El cargador toma el catálogo filtrado y construye una generación del índice en PostgreSQL. Una transacción promueve la generación y el servicio consulta la marcada como vigente. Nginx sirve la interfaz, el catálogo y las vistas desde el volumen público. Las búsquedas pasan por el servicio de datos en una red interna. El servicio de aportes valida la cuenta institucional y el permiso de aporte, y mantiene temporalmente la sesión de Canvas.
 
+\subsection{Recorrido de un recurso público}
+\begin{enumerate}
+\item \textbf{Adquisición.} Un colaborador con cuenta institucional conecta su sesión y confirma qué ramos aporta. El MCP consulta material de Canvas y registra adjuntos y manifiestos en el volumen de aportes. El archivador puede leer también el material histórico.
+\item \textbf{Selección y publicación.} El archivador aplica reglas de procedencia y de retiro antes de generar el catálogo. Un mismo adjunto puede aparecer con nombres distintos. Agrupar su contenido con SHA-256 dentro del ramo evita duplicar la vista y conserva los nombres alternativos para encontrarlo. El hash identifica contenido idéntico. El permiso de publicación y la procedencia se controlan mediante reglas y autorizaciones.
+\item \textbf{Indexación.} El cargador recibe el catálogo ya filtrado. Construye la siguiente generación y la promueve en una transacción. Las consultas leen la generación vigente y PostgreSQL mantiene la vista transaccional de las consultas en curso. Se conserva la generación anterior como punto de retorno.
+\item \textbf{Consulta.} Nginx entrega los archivos estáticos y deriva la búsqueda al servicio de datos. Este consulta los términos indexados en un \texttt{tsvector}, aplica filtros de ramo, semestre o tipo y devuelve resultados, facetas y conteos.
+\end{enumerate}
+
 \begin{tabularx}{\linewidth}{@{}p{.23\linewidth}YY@{}}
 \toprule Decisión & Justificación & Alternativa y límite \\
 \midrule
@@ -87,7 +143,6 @@ Nginx & Sirve artefactos públicos y reenvía la consulta a la capa de datos. & 
 \bottomrule
 \end{tabularx}
 
-\clearpage
 \subsection{Método y resultados experimentales}
 \textbf{Pregunta.} ¿La ruta Nginx conserva la respuesta del buscador interno y qué p95 observa el cliente local en cada ruta?
 
@@ -97,7 +152,7 @@ Nginx & Sirve artefactos públicos y reenvía la consulta a la capa de datos. & 
 
 El p95 es el valor en la posición $\lceil 0{,}95n\rceil$ de las muestras ordenadas. La concordancia mide los pares con respuestas idénticas sobre el total de pares. Las repeticiones permiten observar la cola de latencia en una prueba breve. El escenario no controla la carga de fondo ni estima latencia pública de Internet.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \begin{tabularx}{\linewidth}{@{}Yrrl@{}}
 \toprule Indicador & Observaciones & Resultado & Unidad \\
@@ -110,7 +165,7 @@ Concordancia de respuestas & 50 pares & 100 & \% \\
 \caption{Mediciones del 10 de diciembre de 2026. Fuente: registro original de la biblioteca.}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \begin{tabular}{@{}lrl@{}}
 Servicio directo & 8,944 ms & \textcolor{petroleo}{\rule{178.88pt}{9pt}} \\
@@ -121,7 +176,6 @@ A través de Nginx & 8,179 ms & \textcolor{petroleo}{\rule{163.58pt}{9pt}} \\
 
 Los 50 pares coincidieron y Nginx quedó bajo el umbral local. El menor p95 con proxy en esta corrida no acredita una mejora causada por Nginx. Las peticiones compartieron el índice y el ensayo no aisló los efectos del orden, la reutilización de conexiones ni la variación del anfitrión. La concordancia se refiere al transporte de la respuesta del mismo backend. La migración entre motores requiere su prueba separada.
 
-\clearpage
 \subsection{Matriz de validación funcional}
 \small
 \begin{tabularx}{\linewidth}{@{}lYYYY@{}}
@@ -137,8 +191,6 @@ RN2 & Medir 50 consultas vía Nginx. & p95 inferior a 300 ms. & 8,179 ms. Cumpli
 \end{tabularx}
 \normalsize
 
-\clearpage
-
 \section{Página de Estudio}
 \subsection{Requerimientos verificables}
 \begin{tabularx}{\linewidth}{@{}lY Y@{}}
@@ -152,9 +204,8 @@ E5 & Conservar la cobertura citable. & Mantener los 120 identificadores previos 
 \bottomrule
 \end{tabularx}
 
-\clearpage
 \subsection{Arquitectura e implementación}
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \small
 \setlength{\fboxsep}{7pt}
@@ -170,6 +221,16 @@ Compose separa los servicios y monta en la web los vaults y las credenciales del
 
 El lote extrae texto de PDF, presentaciones y otros adjuntos soportados, escribe Parquet por ramo y mes UTC de modificación y construye el índice PostgreSQL con \texttt{tsvector} y GIN. El índice conserva cita de Canvas, nombre de archivo, huella SHA-256, corrida y localizador. La aplicación valida las citas antes de compilar. Cuando hay varias ubicaciones, indica su cantidad en el PDF y devuelve el detalle con el resultado. Si falla la redacción por modelo, la guía admite extractos literales.
 
+\subsection{Del material privado a una guía citable}
+Al sincronizar un ramo, el MCP usa la sesión de Canvas del estudiante y guarda notas y adjuntos en su vault. La web ejecuta las tareas largas como trabajos de fondo y permite consultar su estado. Si Canvas devuelve 401, la sincronización queda fallida. El material ya guardado sigue disponible para consulta y generación de guías, como ocurrió en la demostración de Grafos.
+
+El estudiante solicita un tema. La aplicación recupera pasajes del ramo con \path{canvas_study_sources}, selecciona el material y asigna las claves de cita por sección. Envía los pasajes correspondientes a la API del modelo, una sección por llamada. En la demostración se registró \path{qwen3.5:4b-q4_K_M} y ambas secciones se redactaron con el modelo. La aplicación valida las citas frente a las fuentes seleccionadas y compone el documento en LaTeX. Cuando la redacción falla, puede usar extractos de la fuente. La validación comprueba que una referencia pertenece al material recuperado. La correspondencia entre cada afirmación y la página que la respalda requiere una revisión específica.
+
+\subsection{Del adjunto al índice experimental}
+El lote relee los adjuntos por formato. PyMuPDF separa páginas de PDF y python-pptx recupera texto de las láminas. DOCX y texto plano pueden quedar identificados a nivel de documento. Cuando se reutiliza texto previamente extraído sin numeración, se preserva esa condición en el registro. Un pasaje vincula la clave de cita del MCP, el archivo, la huella del original, la corrida y el localizador disponible.
+
+PyArrow escribe las columnas tipadas de Parquet en particiones por identificador de ramo y mes UTC de modificación del adjunto. Ese resultado permite reconstruir y auditar el corpus. PostgreSQL prepara el vector de términos y usa GIN para localizar coincidencias. La consulta experimental filtra por ámbito del vault, ramo y corrida, ordena mediante \texttt{ts\_rank\_cd} y devuelve hasta diez pasajes. El chat y la guía recuperan fuentes con el MCP. El índice SQL sirve al experimento y a la comprobación de procedencia.
+
 \begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
 \toprule Decisión & Razón & Alternativa y límite \\
 \midrule
@@ -180,18 +241,19 @@ Inferencia por API & Desacopla la web del modelo y permite continuar con extract
 \bottomrule
 \end{tabularx}
 
-\clearpage
 \subsection{Metodología experimental}
 \textbf{Pregunta.} ¿Qué latencia alcanza PostgreSQL en consultas sobre un corpus fijo y qué proporción de adjuntos conserva una referencia citable al reconstruirlo?
 
-\textbf{Entorno de la repetición.} Windows, AMD Ryzen 7 5700X (8 núcleos, 16 hilos), 16 GiB de RAM nominales, Python 3.9.13, PyArrow 21.0.0, PyMuPDF 1.26.5, SQLite 3.37.2 con FTS5 y Node.js 24.11.1. El ensayo de búsqueda se ejecutó localmente. La GPU queda fuera de la medición.
+\textbf{Entornos.} Equipo Windows con AMD Ryzen 7 5700X (8 núcleos, 16 hilos) y 16 GiB de RAM nominales. La repetición histórica ejecutó Python 3.9.13, SQLite 3.37.2 con FTS5 y Node.js 24.11.1 en el anfitrión. El ensayo PostgreSQL usó Python 3.13 dentro de Docker y consultó PostgreSQL 16 por la red interna. Ambas configuraciones documentan PyArrow 21.0.0 y PyMuPDF 1.26.5. La búsqueda medida se ejecutó en CPU.
 
 \textbf{Procedimiento.} Se preparó un índice del corpus y se reconstruyó por segunda vez para comprobar el hash lógico. Las cinco consultas se ejecutaron diez veces por vía, 50 muestras por configuración. Las repeticiones permiten observar variación entre consultas dentro del tiempo de ensayo. Se mantuvieron el corpus, los términos y la máquina. No hubo control explícito de caché fría, orden aleatorio ni carga de fondo.
+
+Las consultas se registraron como \emph{automata finito}, \emph{gramatica}, \emph{expresion regular}, \emph{lenguaje formal} y \emph{grafos}. Para comprobar integridad se cuenta por clave de cita y se compara una huella del contenido lógico en vez de comparar bytes de los archivos Parquet. Eso permite verificar que el contenido reconstruido permanece igual aunque el formato físico incorpore sus propios metadatos.
 
 \textbf{Indicadores.} El p95 es el valor en la posición $\lceil 0{,}95\,n\rceil$ de las latencias ordenadas. Python mide cada ejecución mediante \texttt{perf\_counter} y Node.js mediante \texttt{performance.now}. La cobertura se obtiene dividiendo los identificadores citables únicos por los 138 adjuntos descargados. El tiempo de lote cubre extracción, exportación e indexación inicial. La segunda construcción se verifica aparte.
 
 \subsection{Resultados}
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
@@ -207,7 +269,7 @@ Extracción, exportación e indexación & 1 & 11,412 & 16,694 & s \\
 \caption{Serie histórica de la Página de Estudio con SQLite FTS5 y muestras originales.}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \begin{tabular}{@{}lrp{.48\linewidth}@{}}
 PostgreSQL & 15,271 ms & \textcolor{petroleo}{\rule{175pt}{8pt}}\\
@@ -219,7 +281,8 @@ Barrido & 10,938 ms & \textcolor{petroleo}{\rule{125.35pt}{8pt}}\\
 
 En la ejecución con PostgreSQL 16 y Python 3.13 sobre Docker, los cinco términos devolvieron resultados. La extracción, exportación e indexación verificadas tardaron 53,644 s. El lote produjo 5.456 pasajes, 5.424 con página o lámina, y conservó los 120 identificadores previos. La reconstrucción produjo el mismo hash lógico. PostgreSQL limita la respuesta a diez pasajes, el barrido encuentra coincidencias por subcadena y el MCP también consulta notas y arma fuentes. Las latencias describen interfaces con trabajo distinto. Una razón de tiempos entre ellas no representa aceleración de la misma tarea.
 
-\clearpage
+La cobertura resulta de dividir 120 por 138 y equivale al 86,96\,\%. La meta del 90\,\% exige al menos 125 adjuntos citables de ese corpus, cinco más que los observados. Los 18 adjuntos fuera del numerador indican que falta disponibilidad de texto citable aunque el registro del lote contabilice cero errores de extracción. Los 32 pasajes sin página o lámina explícita corresponden a otro nivel de medición. Una referencia puede tener trazabilidad al archivo y disponer de un localizador menos preciso.
+
 \subsection{Matriz de validación funcional}
 \small
 \begin{tabularx}{\linewidth}{@{}lp{.19\linewidth}p{.19\linewidth}YY@{}}
@@ -235,19 +298,52 @@ E5 & Contar las citas únicas antes y después. & Mantener la línea base y lleg
 \normalsize
 
 \clearpage
+\section{Evaluación del anteproyecto y planificación}
+El anteproyecto identifica como prototipo previo la aplicación multiusuario, el MCP, el vault, la base de datos, el generador de guías y el subsistema de biblioteca. El trabajo final desarrolla la fase de procesamiento por lotes y presenta una evaluación separada de biblioteca. La matriz contrasta los compromisos de la propuesta con la evidencia disponible.
 
-\section{Trazabilidad y planificación}
-La matriz resume hitos verificables de la solución integrada. La planificación inicial y sus responsables se deben contrastar con el anteproyecto aprobado y la carta Gantt correspondientes a esta entrega. La evidencia disponible permite reconstruir la ejecución observada.
-
-\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
-\toprule Hito & Estado en la implementación & Evidencia \\
+\begin{table}[htbp]
+\caption{Matriz de trazabilidad del anteproyecto.}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.14\linewidth}YYYY@{}}
+\toprule Elemento & Propuesta original & Resultado y estado & Cambio y efecto & Evidencia \\
 \midrule
-Página de Estudio & Servicio de guías y procesamiento de adjuntos incorporados al historial al 23/11. & Commit \texttt{c1318c6} y pruebas del servicio web. \\
-Biblioteca & Archivador, catálogo, servicio público e índice PostgreSQL presentes en el corte del 09/12. & Commit \texttt{aa9ec0a}, Compose y archivos de biblioteca. \\
-Ensayos locales & Catálogo, filtro y vista previa verificados. Guía compilada con dos citas. La sincronización en vivo quedó parcial por sesión Canvas. & Registros de biblioteca y demo del 10/12. \\
-Evaluación experimental & Búsquedas pareadas de biblioteca y repetición de consultas sobre Grafos. & Registros originales JSON de ambos servicios. \\
+OE1. Formato columnar & Particionar por ramo y fecha, conservando identificadores. & Cumplido. Parquet particionado por ramo y mes UTC. Se conservaron 120 claves. & El mes de modificación concreta la granularidad temporal de la propuesta. & \path{scripts/fase3.py} y \path{estudio-postgres.json}. \\
+OE2. Lote repetible & Separar la indexación de la web y repetir la construcción. & Cumplido para la reconstrucción del corpus. Se verificó el mismo hash lógico. & PostgreSQL aloja el índice derivado. La respuesta de la web durante el lote quedó sin medición. & \path{docs/fase3.md} y \path{estudio-postgres.json}. \\
+OE3. Latencia & p95 de hasta 300 ms y sin empeorar frente al índice de referencia. & Parcial. PostgreSQL registró 15,271 ms. El FTS5 histórico registró 2,104 ms en la repetición. & Cambiaron motor, entorno y vía de consulta. El umbral absoluto se cumple. La comparación equivalente frente al índice previo queda pendiente. & Registros \path{estudio-postgres.json} y \path{lote-grafos.json}. \\
+OE4. Procedencia & Rastrear todas las citas de una guía al archivo y su ubicación. & Parcial. Dos de dos fuentes tenían procedencia. Se registraron 5.424 pasajes con página o lámina. & Algunos formatos y textos reutilizados conservan un localizador a nivel de documento. La precisión por afirmación no se midió. & \path{demo-grafos.json} y \path{estudio-postgres.json}. \\
+OE5. Cobertura & Preservar la cobertura de referencia y alcanzar el 90\,\%. & Parcial. Se preservaron las 120 claves. La cobertura quedó en 86,96\,\%. & El cambio de almacenamiento conservó el material citable disponible y dejó una diferencia de cinco adjuntos frente a la meta. & \path{estudio-postgres.json}. \\
+Biblioteca & Subsistema incluido en el prototipo previo. & Alcance de evaluación ampliado. Se verificaron catálogo, filtro, vista y transporte de búsqueda. & La entrega integra un flujo público con validación propia. El aporte en vivo quedó pendiente. & \path{biblioteca.json} y \path{docs/demo-INFB6074.md}. \\
 \bottomrule
 \end{tabularx}
+\end{table}
+
+\subsection{Carta Gantt y evidencia de ejecución}
+El anteproyecto asignó todas las etapas a Francisco Alejandro Pinto Abraham y las programó en seis semanas relativas a la aprobación. La carta distingue semanas planificadas y fechas comprobables del historial y los ensayos. La evidencia disponible permite fechar esos hitos de entrega.
+
+\begin{table}[htbp]
+\caption{Comparación entre la carta Gantt del anteproyecto y la ejecución documentada.}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.18\linewidth}*{6}{>{\centering\arraybackslash}p{.034\linewidth}}Y@{}}
+\toprule Etapa & S1 & S2 & S3 & S4 & S5 & S6 & Ejecución documentada \\
+\midrule
+Contrato de pasajes & $\bullet$ & & & & & & La extracción por adjunto era parte del prototipo al 23/11. El contrato del pasaje se observa en el lote del 09/12. \\
+Conversión columnar & & $\bullet$ & $\bullet$ & & & & El commit \texttt{aa9ec0a} del 09/12 registra el lote y la exportación. \\
+Indexación por lotes & & & $\bullet$ & $\bullet$ & & & Lote documentado el 09/12. Integración de la entrega el 10/12 en \texttt{5898478}. \\
+Procedencia de citas & & & & $\bullet$ & $\bullet$ & & Validación del registro de pasajes y dos citas en la demostración del 10/12. \\
+Experimentación & & & & & $\bullet$ & $\bullet$ & Evidencia histórica del 09/12 y repeticiones registradas el 10/12. \\
+Informe y demo & & & & & & $\bullet$ & Entrega integrada del 10/12 y presentación actualizada en \texttt{ddc76f5} del 17/12. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La ruta crítica prevista fue definir el pasaje, convertir el corpus, construir el índice y medirlo. Los hitos H1 a H4 correspondían al contrato (S1), la conversión (S3), el índice medido (S5) y la demostración con citas (S6). La validación se completó usando el vault existente porque Canvas respondió 401. Eso permitió probar la consulta y la guía con material estable y dejó pendiente la adquisición en vivo. El anteproyecto también contemplaba observar la web durante la reindexación. El registro final verificó el resultado del lote y su tiempo, por lo que la disponibilidad durante su ejecución sigue pendiente.
+
+\section{Discusión de riesgos y límites}
+\textbf{Datos y privacidad.} Los vaults privados se aíslan por usuario. La biblioteca usa un circuito de aportes y un catálogo filtrado, con retiros registrados. El puerto SQL se mantiene dentro de Docker y los secretos se montan mediante archivos fuera del repositorio. Las pruebas del archivador verifican reglas de exclusión y retiro con casos controlados. El alcance de esa evidencia es funcional.
+
+\textbf{Recursos y cuellos de botella.} La prueba documenta 53,644 s para preparar el corpus y dejar la carga verificada en PostgreSQL. Ese costo se incurre al reconstruir el índice. Durante la consulta, las operaciones medidas incluyen ordenamiento, filtrado y comunicación por SQL. Los ensayos disponibles permiten localizar qué pasos intervienen. Una medición por etapas sería necesaria para identificar cuál domina en el lote PostgreSQL. El equipo tiene una RTX 3070 de 8 GiB para la opción local de inferencia. El uso de memoria, la carga inicial y el tiempo de respuesta del modelo constituyen un presupuesto distinto del de búsqueda.
+
+\textbf{Validez de las pruebas.} La búsqueda pública se comparó sobre el mismo backend. Para el cambio de motor, el repositorio documenta una prueba específica con 84 comparaciones. Hubo tres diferencias de conjunto asociadas a la consulta \texttt{z} y coincidieron 70 de 501 posiciones evaluadas. Las diferencias de orden se relacionan con el cambio de BM25 a \texttt{ts\_rank\_cd}. La paridad por Nginx no implica paridad entre motores ni permite inferir rendimiento con carga concurrente.
 
 \section{Conclusiones y trabajo futuro}
 La infraestructura separa el acceso público al catálogo de los espacios de estudio privados. La biblioteca sirvió un inventario consultable y preservó las respuestas del buscador a través de Nginx. La página de estudio generó un PDF con citas desde su corpus y el índice experimental cumplió su meta de latencia. La cobertura citable quedó 3,04 puntos porcentuales bajo el 90\,\%.
@@ -255,8 +351,15 @@ La infraestructura separa el acceso público al catálogo de los espacios de est
 Las pruebas siguientes deben renovar la sesión de Canvas para verificar sincronización en vivo, ensayar un aporte autorizado, medir el tiempo de publicación a consulta y evaluar concurrencia. La procedencia por archivo permite revisar el origen de la guía. La verificación por afirmación requiere otro ensayo.
 
 \section{Referencias y reproducción}
-UTEM, \emph{Proyecto final de Infraestructura para Ciencia de Datos}, INFB6074, 2026-2.
-\href{https://github.com/k0ngan/infra_mcp}{Repositorio del proyecto}. Los comandos y registros están en \path{docs/demo-INFB6074.md}, \path{docs/fase3.md} y \path{docs/evidencias/}. El código propio se distribuye bajo licencia MIT. Los recursos académicos mantienen sus permisos originales.
+\textbf{Reproducción local.} Desde la raíz del repositorio, ejecutar \texttt{npm run up} y comprobar los servicios con \texttt{docker compose ps}. Para reproducir la biblioteca se requiere el catálogo publicado. Para el lote se requiere un vault autorizado, la carpeta del ramo y sus adjuntos, además de PostgreSQL operativo. \path{docs/demo-INFB6074.md} deja el comando del ensayo pareado y \path{docs/fase3.md} documenta el perfil \texttt{estudio}, el corpus y los argumentos del lote. Una sincronización nueva requiere una sesión vigente de Canvas. \texttt{npm run down} detiene el despliegue conservando los datos persistentes.
+
+\textbf{Verificación y registros.} La revisión documentó 203 pruebas de la aplicación aprobadas con \texttt{npm test} y 13 pruebas de biblioteca aprobadas con \texttt{unittest}. Las muestras individuales se conservan en \path{docs/evidencias/}. Para auditar los indicadores puede repetirse el cálculo a partir de los pares HTTP y las latencias guardadas.
+
+\begin{itemize}
+\item UTEM. \emph{Proyecto final de Infraestructura para Ciencia de Datos}. Enunciado y rúbricas de INFB6074, segundo semestre de 2026, secciones 2, 5 a 9 y 14 a 16.
+\item Pinto Abraham, F. A. \emph{Plataforma web de estudio}. Anteproyecto de la Prueba N.\textsuperscript{o} 1, INFB6074, 2026. Actividades asociadas de Big Data, IA local e IoT.
+\item \href{https://github.com/k0ngan/infra_mcp}{Repositorio de la plataforma}. Compose, implementación, procedimientos, presentación y registros de las mediciones. El código propio se distribuye bajo licencia MIT. El material académico conserva sus permisos originales.
+\end{itemize}
 
 \textbf{Asistencia de IA.} Se utilizó para estructurar y revisar el informe y la presentación y preparar los instrumentos de medición. Las cifras proceden de los ensayos locales registrados.
 \end{document}
