@@ -10,8 +10,11 @@
  *     sesion. Aca no hay forma de pedir el vault de otro.
  */
 
+import { formatearRespuesta } from "./formato-chat.js";
+
 const $ = s => document.querySelector(s);
 const estado = { yo: null, modo: "entrar", primerUsuario: false, chats: new Map(), ramoAbierto: null };
+let consultaPendientes = 0;
 
 async function pedir(ruta, opciones) {
   const respuesta = await fetch(ruta, { credentials: "same-origin", ...opciones });
@@ -197,13 +200,17 @@ function tarjetaDeCurso(curso) {
   tarjeta.title = curso.titulo || curso.carpeta;
   tarjeta.dataset.buscar = `${titulo.textContent} ${tarjeta.title}`;
   const codigo = tarjeta.title.match(/\b[a-z]{3,5}\d{4}\b/i)?.[0]?.toUpperCase();
+  const portada = document.createElement("span");
+  portada.className = "portada-ramo";
+  const clave = codigo || tarjeta.title;
+  tarjeta.dataset.portada = Array.from(clave).reduce((valor, letra) => (valor * 31 + letra.codePointAt(0)) % 6, 0);
   if (codigo) {
     const etiqueta = document.createElement("span");
     etiqueta.className = "codigo-ramo";
     etiqueta.textContent = codigo;
-    tarjeta.append(etiqueta);
+    portada.append(etiqueta);
   }
-  tarjeta.append(titulo);
+  tarjeta.append(portada, titulo);
   const periodo = periodoDelCurso(tarjeta.title);
   if (periodo) {
     const semestre = document.createElement("small");
@@ -319,8 +326,7 @@ async function cargarMaterial() {
     // Las tareas pendientes avisan aqui, y sin esperarlas: preguntarle a Canvas
     // tarda, y el material ya esta en el disco. Que el aviso aparezca un segundo
     // despues es mejor que tener la pantalla en blanco mientras tanto.
-    if (datos.sesion.viva) void avisarPendientes();
-    else $("#aviso-pendientes").hidden = true;
+    void avisarPendientes(datos.sesion.viva);
 
     // El material se muestra aunque la sesion este caida: esta en disco y no
     // depende de Canvas. El aviso explica que es lo que no se pudo actualizar.
@@ -341,8 +347,8 @@ async function cargarMaterial() {
       const vacio = document.createElement("p");
       vacio.className = "vacio";
       vacio.textContent = datos.sesion.viva
-        ? "Tu vault está vacío. Usa «Sincronizar ahora» acá arriba para traer tus ramos."
-        : "Tu vault esta vacio. Primero guarda tu cookie en «Cookie de Canvas» y despues sincroniza.";
+        ? "Tu vault está vacío. Usa «Sincronizar» para traer tus ramos."
+        : "Tu vault está vacío. Guarda tu cookie en «Canvas» y luego sincroniza tus ramos.";
       $("#cursos-recientes").append(vacio);
       llenarRamosDelChat([]);
       pintarChipDeRamo();
@@ -447,50 +453,45 @@ async function sincronizar() {
   }
 }
 
-/* ───────── El aviso de tareas, arriba de Material ─────────
- *
- * Las tareas pendientes eran un item de menu y ahora son un aviso. El motivo es
- * que no son un sitio al que ir: son algo que avisa. Un item de menu ocupa el
- * mismo espacio tengas cero tareas o siete, y lo que hace falta es justo lo
- * contrario —que desaparezca cuando no hay nada— que es lo que un aviso si
- * puede hacer.
- *
- * La pantalla de entrega NO se borro: tiene catorce pruebas y cuatro capas que
- * impiden entregar sin confirmar, y eso no se tira para simplificar un menu. Se
- * abre desde aqui.
- *
- * Nunca lanza. Esto corre al cargar Material, y que Canvas no conteste no puede
- * dejar sin material a alguien que solo queria ver sus apuntes.
- */
-async function avisarPendientes() {
-  const aviso = $("#aviso-pendientes");
+/* ───────── Resumen de tareas del tablero ───────── */
+
+function pintarResumenPendientes(tareas) {
+  const cantidad = $("#pendientes-cuantas");
+  cantidad.textContent = tareas.length;
+  cantidad.hidden = false;
+  $("#estado-resumen-pendientes").textContent = tareas.length ? "" : "Canvas no reporta tareas pendientes.";
+  const porFecha = [...tareas].sort((a, b) => (a.due_at || "9999").localeCompare(b.due_at || "9999"));
+  const filas = porFecha.slice(0, 5).map(tarea => {
+    const fila = document.createElement("li");
+    const nombre = document.createElement("strong");
+    nombre.textContent = tarea.name || `Tarea ${tarea.id}`;
+    const detalle = document.createElement("span");
+    detalle.textContent = [tarea.course, tarea.due_at ? fechaLegible(tarea.due_at) : "Sin fecha de entrega"]
+      .filter(Boolean).join(" · ");
+    fila.append(nombre, detalle);
+    return fila;
+  });
+  $("#resumen-lista-tareas").replaceChildren(...filas);
+  $("#abrir-entregas").hidden = !tareas.length;
+}
+
+async function avisarPendientes(sesionViva) {
+  const consulta = ++consultaPendientes;
+  const usuario = estado.yo;
+  const mensaje = $("#estado-resumen-pendientes");
+  $("#resumen-lista-tareas").replaceChildren();
+  $("#pendientes-cuantas").hidden = true;
+  $("#abrir-entregas").hidden = true;
+  mensaje.textContent = sesionViva ? "Consultando tareas…" : "Conecta tu sesión de Canvas para ver tus pendientes.";
+  if (!sesionViva) return;
+
   try {
     const tareas = listaDeTareas(await pedir("/api/pendientes"));
-    if (!tareas.length) {
-      aviso.hidden = true;
-      return;
-    }
-
-    $("#pendientes-cuantas").textContent = tareas.length === 1
-      ? "Tienes 1 tarea pendiente"
-      : `Tienes ${tareas.length} tareas pendientes`;
-
-    // La mas proxima es la unica que importa para decidir si abrir esto ahora o
-    // despues. Las que no declaran fecha quedan fuera del orden: ordenar por un
-    // campo vacio las pondria primero, que es justo al reves.
-    const proxima = tareas
-      .filter(t => t.due_at)
-      .sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
-
-    $("#pendientes-proxima").textContent = proxima
-      ? `La más próxima: ${proxima.name} · vence ${fechaLegible(proxima.due_at)}`
-      : "Ninguna declara fecha de entrega.";
-
-    aviso.hidden = false;
+    if (consulta === consultaPendientes && usuario === estado.yo) pintarResumenPendientes(tareas);
   } catch {
-    // En silencio y a proposito: sin sesion de Canvas no hay pendientes que
-    // mostrar, y eso ya lo dice el aviso de la sesion mas arriba.
-    aviso.hidden = true;
+    if (consulta === consultaPendientes && usuario === estado.yo) {
+      mensaje.textContent = "No se pudieron consultar las tareas de Canvas.";
+    }
   }
 }
 
@@ -515,7 +516,7 @@ async function guardarCookie() {
 
     if (resultado.sesion.viva) {
       nota($("#aviso-cookie"), "Cookie guardada y la sesion responde.",
-        " Ahora anda a Material y dale a Sincronizar.", "buena");
+        " Ahora ve al Tablero y pulsa Sincronizar.", "buena");
     } else {
       nota(
         $("#aviso-cookie"),
@@ -681,14 +682,12 @@ async function verArchivos(courseId, titulo = "") {
     $("#listado-ramo").replaceChildren(...bloques);
     filtrarMaterial();
     if (!bloques.length) {
-      nota($("#aviso-archivos"), "Este ramo no tiene nada en tu vault.", " Sincronízalo desde Material.");
+      nota($("#aviso-archivos"), "Este ramo no tiene nada en tu vault.", " Sincronízalo desde el Tablero.");
     }
   } catch (error) {
     if (estado.ramoAbierto !== id) return;
     $("#listado-ramo").replaceChildren();
     avisoDeError($("#aviso-archivos"), "No se pudo leer el ramo", error);
-  } finally {
-    boton.disabled = false;
   }
 }
 
@@ -1002,7 +1001,7 @@ function pintarTrabajo(bloque, pasos) {
   bloque.append(linea);
 }
 
-function turno(quien, texto, { clase = "", citas = [], pasos = [] } = {}) {
+function turno(quien, texto, { clase = "", citas = [], pasos = [], formato = false } = {}) {
   const bloque = document.createElement("article");
   bloque.className = `turno ${clase}`.trim();
 
@@ -1010,9 +1009,10 @@ function turno(quien, texto, { clase = "", citas = [], pasos = [] } = {}) {
   titulo.className = "quien";
   titulo.textContent = quien;
 
-  const cuerpo = document.createElement("p");
-  cuerpo.className = "texto";
-  cuerpo.textContent = texto;
+  const cuerpo = document.createElement(formato ? "div" : "p");
+  cuerpo.className = formato ? "texto formato-chat" : "texto";
+  if (formato) cuerpo.append(formatearRespuesta(texto));
+  else cuerpo.textContent = texto;
 
   bloque.append(titulo, cuerpo);
 
@@ -1096,7 +1096,9 @@ function mostrarConversacion() {
   $("#conversacion").replaceChildren();
   $("#chat-vacio").hidden = false;
   for (const mensaje of chat?.mensajes || []) {
-    turno(mensaje.role === "user" ? "Tú" : "Ayudante", mensaje.content, mensaje.visual);
+    turno(mensaje.role === "user" ? "Tú" : "Ayudante", mensaje.content, {
+      ...mensaje.visual, formato: mensaje.role === "assistant",
+    });
   }
   if (chat?.pendiente) turno("Ayudante", "Buscando en tu material…", { clase: "pensando" });
 }
@@ -1471,6 +1473,8 @@ function fechaLegible(iso) {
 const listaDeTareas = datos => datos.tasks || [];
 
 async function verPendientes() {
+  const consulta = ++consultaPendientes;
+  const usuario = estado.yo;
   const listado = $("#listado-pendientes");
   const estadoTexto = $("#estado-pendientes");
   ocultar($("#aviso-tareas"));
@@ -1481,6 +1485,7 @@ async function verPendientes() {
     const datos = await pedir("/api/pendientes");
     const tareas = listaDeTareas(datos);
 
+    if (consulta === consultaPendientes && usuario === estado.yo) pintarResumenPendientes(tareas);
     pintarSubidos(datos.subidos || []);
 
     if (!tareas.length) {
@@ -1900,8 +1905,7 @@ function activarPliegue() {
   const app = $("#app");
   const boton = $("#plegar");
   const guardado = localStorage.getItem("lateral");
-  const plegada = guardado === null ? matchMedia("(max-width: 820px)").matches : guardado === "plegada";
-  app.classList.toggle("plegada", plegada);
+  app.classList.toggle("plegada", guardado === "plegada");
 
   const pintar = () => {
     const abierta = !app.classList.contains("plegada");

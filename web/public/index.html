@@ -14,9 +14,18 @@
   <!-- Va embebido, no como archivo: asi no hay una peticion mas ni un 404 en
        cada carga, y se mantiene la regla de que la plataforma levanta sin red. -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23021C36'/%3E%3Crect x='9' y='7' width='14' height='18' rx='2' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='2' fill='%23004E9A'/%3E%3Crect x='12' y='15' width='8' height='2' fill='%23004E9A'/%3E%3Crect x='12' y='19' width='5' height='2' fill='%237AB82F'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="estilo.css?v=20261215-historico">
+  <link rel="stylesheet" href="estilo.css?v=20261217-formato-chat">
 </head>
 <body>
+  <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="ico-tablero" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="ico-chat" viewBox="0 0 24 24"><path d="M21 4H3v13h5l4 4v-4h9zM7 9h10M7 13h7"/></symbol>
+    <symbol id="ico-tareas" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 13l3 3 5-6"/></symbol>
+    <symbol id="ico-sesion" viewBox="0 0 24 24"><path d="M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2M9 15l6-6"/></symbol>
+    <symbol id="ico-biblioteca" viewBox="0 0 24 24"><path d="M12 7C9 4 6 4 3 5v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 2v14"/></symbol>
+    <symbol id="ico-usuarios" viewBox="0 0 24 24"><circle cx="10" cy="7" r="3"/><path d="M3 21v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3M17 4a3 3 0 0 1 0 6M19 14a5 5 0 0 1 2 4v3"/></symbol>
+    <symbol id="ico-adopcion" viewBox="0 0 24 24"><path d="M4 4v16h16M9 16v-4M14 16V8M19 16V4"/></symbol>
+  </svg>
 
   <!-- ───────── Portada ───────── -->
   <div id="acceso" class="acceso" hidden>
@@ -89,50 +98,25 @@
   <div id="app" class="app" hidden>
     <a class="salto" href="#contenido">Saltar al contenido</a>
 
-    <!--
-      La lateral, plegable.
-
-      Paso por tres formas: lateral navy con indice numerado (bien para nueve
-      secciones), cabecera horizontal (al quedar tres), y ahora lateral otra vez
-      pero plegable. Lo que resuelve el pliegue es el conflicto real entre las
-      dos: la navegacion se quiere al costado, y el chat y el material se quieren
-      anchos. Con tres items no hace falta que la columna este siempre.
-
-      Plegada no deja iconos: este proyecto no tiene iconos, y media palabra
-      cortada se lee peor que nada. Queda la tira con el boton y se acabo.
-    -->
     <aside class="lateral" id="lateral">
       <div class="lateral-cabecera">
-        <img class="firma-utem" src="/logo-utem.png" alt="UTEM" width="52" height="52">
+        <img class="firma-utem" src="/logo-utem.png" alt="UTEM" width="44" height="44">
+        <div class="identidad">Plataforma<br>de estudio</div>
         <button id="plegar" class="plegar" type="button"
                 aria-expanded="true" aria-controls="menu-lateral">
           <span aria-hidden="true">&#8801;</span>
           <span class="solo-lectores">Mostrar u ocultar la barra lateral</span>
         </button>
-        <div class="identidad">
-          <span>Plataforma de estudio</span>
-        </div>
       </div>
 
-      <!--
-        Tres secciones y dos de administrador. Lo que se fue y por que:
-
-          Archivos  se fundio en Material. Eran la misma pregunta partida en dos
-                    pantallas: "que tengo" y "que tengo de este ramo".
-          Guias     se fundio en Estudiar, junto al chat. Las dos le preguntan al
-                    mismo material; separarlas obligaba a elegir la herramienta
-                    antes de saber que se queria.
-          Tareas    paso a ser un aviso arriba de Material.
-          Grafo     se elimino. Se veia bien y no contestaba ninguna pregunta.
-          Encuesta  se elimino.
-      -->
       <nav class="menu" id="menu-lateral" aria-label="Secciones">
-        <button class="nav-item activa" data-panel="material" aria-current="page">Material</button>
-        <button class="nav-item" data-panel="estudiar">Chat de estudio</button>
-        <button class="nav-item" data-panel="cuenta">Canvas</button>
-        <button class="nav-item" data-panel="usuarios" id="nav-usuarios" hidden>Usuarios</button>
-        <button class="nav-item" data-panel="adopcion" id="nav-adopcion" hidden>Adopcion</button>
-        <a class="nav-item nav-externo" href="/biblioteca/">Biblioteca pública &rarr;</a>
+        <button class="nav-item activa" data-panel="material" aria-current="page"><svg class="icono-nav" aria-hidden="true"><use href="#ico-tablero"/></svg>Tablero</button>
+        <button class="nav-item" data-panel="estudiar"><svg class="icono-nav" aria-hidden="true"><use href="#ico-chat"/></svg>Estudiar</button>
+        <button class="nav-item" data-panel="tareas"><svg class="icono-nav" aria-hidden="true"><use href="#ico-tareas"/></svg>Por hacer</button>
+        <button class="nav-item" data-panel="cuenta"><svg class="icono-nav" aria-hidden="true"><use href="#ico-sesion"/></svg>Canvas</button>
+        <a class="nav-item" href="/biblioteca/"><svg class="icono-nav" aria-hidden="true"><use href="#ico-biblioteca"/></svg>Biblioteca</a>
+        <button class="nav-item" data-panel="usuarios" id="nav-usuarios" hidden><svg class="icono-nav" aria-hidden="true"><use href="#ico-usuarios"/></svg>Usuarios</button>
+        <button class="nav-item" data-panel="adopcion" id="nav-adopcion" hidden><svg class="icono-nav" aria-hidden="true"><use href="#ico-adopcion"/></svg>Adopción</button>
       </nav>
     </aside>
 
@@ -152,9 +136,13 @@
 
       <main id="contenido" class="contenido" tabindex="-1">
 
-        <aside id="indice-ramos" class="indice-ramos" aria-label="Cursos sincronizados">
+        <div class="cabecera-tablero">
+          <h1>Tablero</h1>
+        </div>
+
+        <section id="indice-ramos" class="indice-ramos" aria-labelledby="titulo-ramos">
           <div class="cabecera-ramos">
-            <h2>Mis cursos</h2>
+            <h2 id="titulo-ramos">Mis cursos</h2>
             <div class="acciones-ramos">
               <button id="sincronizar" class="boton" type="button">Sincronizar</button>
               <button id="recargar" class="boton suave" type="button">Recargar</button>
@@ -187,18 +175,21 @@
             <summary>Ubicación del material</summary>
             <p id="ruta-vault" class="mono ruta-vault"></p>
           </details>
+        </section>
+
+        <aside id="resumen-pendientes" class="resumen-pendientes" aria-labelledby="titulo-pendientes">
+          <header>
+            <h2 id="titulo-pendientes"><svg class="icono-nav" aria-hidden="true"><use href="#ico-tareas"/></svg>Por hacer</h2>
+            <span id="pendientes-cuantas" class="cantidad-pendientes" hidden></span>
+          </header>
+          <p id="estado-resumen-pendientes" class="ayuda" role="status"></p>
+          <ul id="resumen-lista-tareas"></ul>
+          <button id="abrir-entregas" class="enlace-pendientes" type="button" hidden>Ver todos los pendientes <span aria-hidden="true">→</span></button>
         </aside>
 
         <!-- Material -->
         <section id="panel-material" class="panel" data-vista="cursos">
           <div id="aviso-material" class="nota" hidden></div>
-          <div id="aviso-pendientes" class="aviso-tareas" hidden>
-            <div class="aviso-tareas-texto">
-              <strong id="pendientes-cuantas"></strong>
-              <span id="pendientes-proxima" class="ayuda"></span>
-            </div>
-            <button id="abrir-entregas" class="boton suave" type="button">Ver y entregar</button>
-          </div>
 
           <div id="vista-ramo" hidden>
             <header class="encabezado-material">
@@ -553,6 +544,6 @@
 
   <p id="anuncio" class="solo-lectores" role="status" aria-live="polite"></p>
 
-  <script src="app.js?v=20261215-registro" type="module"></script>
+  <script src="app.js?v=20261217-formato-chat" type="module"></script>
 </body>
 </html>
